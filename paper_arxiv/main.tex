@@ -100,8 +100,8 @@ features requires interventions on the evaluation of both endpoints.
 The ingredients are established. Simplified graph convolution uses a classifier on fixed
 propagated features \citep{wu2019sgc,nt2019revisiting}; DGI, BGRL and FastGCL report competitive
 random encoders \citep{velickovic2019dgi,thakoor2022bgrl,wang2022fastgcl}. PyGCL studies the
-components of contrastive learning, and \citet{ma2024gcleval} show the sensitivity of graph SSL
-rankings to hyperparameters and downstream tasks \citep{zhu2021pygcl}. Prior work also studies
+components of contrastive learning \citep{zhu2021pygcl}, and \citet{ma2024gcleval} show the sensitivity of graph SSL
+rankings to hyperparameters and downstream tasks. Prior work also studies
 probe normalization and inference-time BatchNorm statistics
 \citep{lee2023normalization,wu2021batchnorm}. These findings motivate a further empirical
 question: how do the references and their evaluation jointly affect the evidence attributed
@@ -679,7 +679,10 @@ tasks, an untrained GINE can be competitive with GraphCL at small sample sizes
 \citep{khanna2025untrained}. \citet{trivedi2022augmentations} examine the role of graph augmentations, and
 \citet{guo2023architecture} show how the architecture and normalization affect the behavior
 of contrastive objectives. On PPI, \citet{thakoor2022bgrl} also found that switching from
-mean pooling to graph attention helped BGRL and hurt GRACE. We examine the two reference comparisons together and perturb
+mean pooling to graph attention helped BGRL and hurt GRACE. GraphMAE later reports different
+PPI scores for BGRL and GRACE after fitting their classifiers to convergence rather than
+for a fixed number of epochs \citep[Appendix~A.1]{hou2022graphmae}.
+We examine the two reference comparisons together and perturb
 normalization statistics at fixed weights to locate a discrepancy in their evaluation.
 
 \paragraph{Comparing graph learning methods.}
@@ -757,8 +760,10 @@ Other reconstruction objectives and decoders are available
 16 random configurations per objective; the other backbones were tuned for optimizer and
 learning rate on Cora and CiteSeer alone. A search keeps the encoder family fixed. For example,
 GraphMAE with our GCN reaches 79.8\% on Cora under the default probe, and 79.7\% after the
-joint search, while its authors report 84.2\% using GAT and 1{,}500 epochs
-\citep{hou2022graphmae}. The BGRL comparison likewise shows how much a published pretraining
+joint search, while its authors report 84.2\% using GAT and 1{,}500 epochs.
+They also report 82.9\% with a GCN, so a gap remains within the same encoder family,
+under different training and evaluation recipes \citep[Tables~1, 6 and 7]{hou2022graphmae}.
+The BGRL comparison likewise shows how much a published pretraining
 recipe can matter.
 
 Seed intervals condition on the observed graph, split, implementations and probe. Three seeds
@@ -2081,7 +2086,7 @@ pass makes the two groups share statistics. MoCo also controls the batch informa
 found both defects only by comparing every result with the untrained encoder and by running on a
 larger graph.
 
-In the third row, both the normalization and the activation in the BGRL predictor change.
+In the BGRL comparison, both the normalization and the activation in the predictor change.
 Our default predictor uses BatchNorm followed by ReLU. The reference predictor uses PReLU
 without normalization. With the layer-normalized encoder on ogbn-arxiv, the default predictor
 finishes below the untrained encoder in each seed (1.6 points below on average). The reference
@@ -2119,17 +2124,18 @@ Cora & GIN & 1.63 & 6.5 & 2.08 & 0.44 & 1.23 & 1.00 \\
 
 The GCN and GIN models of Cora and CiteSeer were trained twice with the same code,
 configurations and seeds: on an NVIDIA A2 GPU with PyTorch 2.11, and on a laptop CPU with PyTorch
-2.14 for the study. Models are initialized on the CPU, so the initial weights match;
-the augmentations are drawn from the random generator of the device that holds the graph, so
-they do not. Table~\ref{tab:reruns} compares every seed with itself across the two runs. With a
+2.14 for the study. Both runs initialize models on CPU with the same numerical seeds, but
+this comparison does not verify equality of the initial tensors across library versions.
+The augmentations are drawn from the random generator of the device that holds the graph,
+so their draws can differ as well. Table~\ref{tab:reruns} pairs runs by seed value. With a
 GCN, a seed differs from its rerun by 0.59 to 0.89 points on average, about half of what two
 independent seeds would differ by, and the two runs are correlated at 0.76 across seeds. With a
 GIN the difference is 1.63 to 1.88 points, three quarters of a new seed, and the correlation
 falls to 0.44--0.47; one seed moved by 7.5 points. The means over ten seeds move by at most 0.94
 points with a GCN and 1.73 with a GIN, and the rankings agree with $\tau$ between 0.71 and 1.00.
 
-These reruns change hardware and software together. Matching initial weights leaves appreciable
-variation in individual accuracies, especially with the GIN. Reporting the means and their
+These reruns change hardware and software together. Matching numerical seeds leaves appreciable
+variation in individual accuracies, especially with the GIN; it does not isolate a hardware effect. Reporting the means and their
 variation across seeds helps readers interpret differences between implementations \citep{summers2021nondeterminism,pham2020variance}. AFGRL does not repeat even on one machine
 (Appendix~\ref{app:protocol}).
 \FloatBarrier

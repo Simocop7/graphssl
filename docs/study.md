@@ -107,7 +107,7 @@ E9, E10 and E11. The rules are in `benchmarks/paper/PREREG.md`, verbatim.
 
 ## Three follow-ups delimit the comparison
 
-![The average pretrained model minus the parameter-free reference under joint tuning, fewer labels and heterophilous graphs](https://raw.githubusercontent.com/Simocop7/graphssl/main/benchmarks/paper/figures/fig_stress_tests.png)
+![Pretrained minus fixed-feature scores under joint tuning, fewer labels and heterophily; the top panel distinguishes objective averages from a validation-selected method](https://raw.githubusercontent.com/Simocop7/graphssl/main/benchmarks/paper/figures/fig_stress_tests.png)
 
 The three follow-ups vary the training recipe, label budget and graph, with decision rules
 fixed before their runs. A graph favors pretraining under these rules when its objective-average
@@ -135,6 +135,14 @@ many graphs meet that criterion; they do not turn smaller or uncertain differenc
   On these graphs the sign of the GIN's training gain depends on the normalization statistics:
   −13.7 points on Roman-empire with the statistics the models hold, +10.3 with statistics recomputed
   from the graph (E7's intervention).
+
+The [retrospective controls](https://github.com/Simocop7/graphssl/tree/paper-release-2026-11-29/benchmarks/paper/attribution)
+select one tuned objective using search validation only, then evaluate five separate training
+seeds on the same labeled split. It exceeds Â²X on Cora (+1.72), PubMed (+1.68) and Coauthor
+CS (+0.46). Selecting a common fixed-feature family on validation removes the CS advantage
+(−0.89); the Cora and PubMed advantages remain. On arxiv-year, concatenating raw and propagated
+features raises the reference from 39.0% to 41.6%, leaving the original pretrained mean
+about 0.5 points ahead. These additions do not change the original decision rules.
 
 ## How the gain is measured changes its size
 
@@ -211,9 +219,10 @@ on one backbone, a higher rank goes with a smaller gain.
 ## A seed does not pin a result down
 
 The GCN and GIN models of Cora and CiteSeer were trained twice with the same seeds and
-configuration, on a GPU server and on a laptop CPU. Models are initialized on the CPU, so the
-initial weights match; the augmentations draw from the generator of the device that holds the
-graph, so they do not. With a GCN a seed differs from its rerun by about half of what two
+configuration, on a GPU server and on a laptop CPU. Both runs initialize models on CPU with
+the same numerical seeds, but use different PyTorch versions; this comparison does not verify
+initial-tensor equality. Augmentations also draw from the device's random generator. Thus
+the comparison does not isolate a hardware effect. With a GCN a seed differs from its rerun by about half of what two
 independent seeds differ by, with a GIN by about three quarters; the means over ten seeds and
 the order of the objectives survive (τ 0.71 to 1.00). Compare means over seeds, never one seed
 against the same seed on another machine.
