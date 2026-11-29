@@ -640,13 +640,15 @@ def fig_calibration_example(analysis: Path, out: Path) -> None:
         ax.plot([0, 1], [row.running, row.graph], color=MUTED, lw=0.7, alpha=0.7, marker="o", ms=2)
     values = paired[["running", "graph"]].mean().to_numpy()
     ax.plot([0, 1], values, color=SERIES[0], lw=2.2, marker="D", ms=4.5)
+    # The right label goes past the last point, where no setting's line runs.
     for x, y in enumerate(values):
         ax.annotate(
             f"Mean {y:.1f}",
             (x, y),
-            xytext=(-3 if x else 3, 7),
+            xytext=(6, 0) if x else (3, 7),
             textcoords="offset points",
-            ha="right" if x else "left",
+            ha="left",
+            va="center" if x else "baseline",
             fontsize=8,
             color=SERIES[0],
         )
@@ -654,7 +656,7 @@ def fig_calibration_example(analysis: Path, out: Path) -> None:
     ax.set(
         xticks=[0, 1],
         xticklabels=["Stored", "Graph"],
-        xlim=(-0.15, 1.15),
+        xlim=(-0.15, 1.55),
         ylabel="Short minus regularized gain (points)",
     )
     ax.set_title("Nine dataset–backbone settings", fontsize=8, fontweight="bold", loc="left")
