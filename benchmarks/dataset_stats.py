@@ -19,7 +19,15 @@ import torch
 from node_datasets import ARXIV_YEAR, FULL_BATCH_DATASETS, load_node_dataset
 from torch_geometric.utils import homophily, to_undirected
 
-DATASETS = [*FULL_BATCH_DATASETS, "ogbn-arxiv", ARXIV_YEAR]
+DATASETS = [
+    *FULL_BATCH_DATASETS,
+    "WikiCS",
+    "RomanEmpire",
+    "AmazonRatings",
+    "Minesweeper",
+    "ogbn-arxiv",
+    ARXIV_YEAR,
+]
 
 
 def stats(name: str, data_dir: str) -> dict:
@@ -59,7 +67,7 @@ def main() -> None:
         print(rows[-1])
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with open(args.out, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
 

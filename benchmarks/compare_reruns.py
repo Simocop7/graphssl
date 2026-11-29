@@ -3,8 +3,9 @@
 Pairs two sets of ``run_benchmark.py`` result files by (dataset, encoder, model, seed) and
 reports the per-seed differences of linear-probe and kNN test accuracy. With a rerun on other
 hardware of code that computes the same thing, this measures how far a seed pins a result
-down: models are initialised on the CPU, so the initial weights match, but augmentations draw
-from the generator of the device the graph is on, and floating-point results differ.
+down: models are initialised on the CPU with the same numerical seeds, but this analysis
+does not verify initial-tensor equality across library versions. Augmentations draw from
+the generator of the device the graph is on, and floating-point results can differ.
 
 For the SSL models the summary also compares the per-seed differences with what two
 independent seeds would give (2 / sqrt(pi) times the seed standard deviation), and checks

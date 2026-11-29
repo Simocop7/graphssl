@@ -271,6 +271,40 @@ class TestGraphNormStatistics:
         assert all(torch.equal(before[k], after[k]) for k in before)
         assert torch.equal(z1, z2)
 
+    def test_recalibration_replaces_statistics_without_updating_parameters(self):
+        from graphssl.evaluation.visualization import _recompute_batchnorm_statistics
+
+        torch.manual_seed(7)
+        model = torch.nn.Sequential(
+            torch.nn.Linear(5, 8),
+            torch.nn.BatchNorm1d(8, momentum=0.01),
+            torch.nn.ReLU(),
+            torch.nn.Dropout(0.8),
+            torch.nn.Linear(8, 4),
+            torch.nn.BatchNorm1d(4, momentum=0.1),
+        )
+        data = torch.randn(127, 5) * 3 + 2
+        norms = [m for m in model.modules() if isinstance(m, torch.nn.BatchNorm1d)]
+        parameters = {n: p.detach().clone() for n, p in model.named_parameters()}
+        observed = {}
+
+        def capture(module, inputs):
+            assert module.training and module.momentum is None
+            assert not model[3].training
+            observed[module] = inputs[0].detach().clone()
+
+        hooks = [m.register_forward_pre_hook(capture) for m in norms]
+        _recompute_batchnorm_statistics(model, lambda: model(data))
+        for h in hooks:
+            h.remove()
+        for m, momentum in zip(norms, [0.01, 0.1], strict=True):
+            assert m.num_batches_tracked.item() == 1
+            assert torch.allclose(m.running_mean, observed[m].mean(0), atol=1e-6)
+            assert torch.allclose(m.running_var, observed[m].var(0, unbiased=True), atol=1e-6)
+            assert m.momentum == momentum
+        assert all(not m.training for m in model.modules())
+        assert all(torch.equal(parameters[n], p) for n, p in model.named_parameters())
+
     @pytest.mark.parametrize("encoder", ["gcn", "gin", "transformer"])
     def test_without_batchnorm_nothing_changes(self, encoder):
         data = _random_graph(n=120)
@@ -363,3 +397,54 @@ class TestRidgeEvaluator:
         y[0, 0] = float("nan")
         with pytest.raises(ValueError, match="NaN"):
             RidgeEvaluator().evaluate(embeddings, y, *splits)
+
+
+class TestRocAuc:
+    """``LogRegEvaluator(metric="roc_auc")`` and ``roc_auc`` (binary heterophilous graphs, E10)."""
+
+    def test_matches_scikit_learn_with_ties(self):
+        sklearn_metrics = pytest.importorskip("sklearn.metrics")
+        from graphssl.evaluation.linear_probe import roc_auc
+
+        g = torch.Generator().manual_seed(0)
+        labels = torch.randint(0, 2, (500,), generator=g)
+        scores = torch.randint(0, 20, (500,), generator=g).double()  # many ties
+        expected = sklearn_metrics.roc_auc_score(labels.numpy(), scores.numpy())
+        assert roc_auc(scores, labels) == pytest.approx(expected, abs=1e-12)
+
+    def test_extreme_and_degenerate_values(self):
+        from graphssl.evaluation.linear_probe import roc_auc
+
+        labels = torch.tensor([0, 0, 1, 1])
+        assert roc_auc(torch.tensor([0.1, 0.2, 0.8, 0.9]), labels) == 1.0
+        assert roc_auc(torch.tensor([0.9, 0.8, 0.2, 0.1]), labels) == 0.0
+        assert roc_auc(torch.zeros(4), labels) == 0.5
+        assert roc_auc(torch.ones(3), torch.zeros(3, dtype=torch.long)) != roc_auc(
+            torch.ones(3), torch.zeros(3, dtype=torch.long)
+        )  # NaN: one class only
+
+    def test_selection_on_validation_auc(self):
+        x, y, *splits = _make_clusters(num_classes=2, seed=5)
+        grid = (1.0, 1e-2, 1e-4)
+        single = {
+            wd: LogRegEvaluator(weight_decay=wd, metric="roc_auc").evaluate(
+                x, y, *splits, num_classes=2
+            )
+            for wd in grid
+        }
+        expected = max(grid, key=lambda wd: (single[wd]["val_auc"], wd))
+        selected = LogRegEvaluator(weight_decay=grid, metric="roc_auc").evaluate(
+            x, y, *splits, num_classes=2
+        )
+        assert set(selected) == {"val_auc", "test_auc", "weight_decay", "converged"}
+        assert selected["weight_decay"] == expected
+        assert 0.5 < selected["test_auc"] <= 1.0
+
+    def test_refuses_multiclass_and_multilabel(self):
+        x, y, *splits = _make_clusters(num_classes=3)
+        with pytest.raises(ValueError, match="binary"):
+            LogRegEvaluator(metric="roc_auc").evaluate(x, y, *splits, num_classes=3)
+        with pytest.raises(ValueError):
+            LogRegEvaluator(metric="roc_auc", multilabel=True)
+        with pytest.raises(ValueError):
+            LogRegEvaluator(metric="f1")
