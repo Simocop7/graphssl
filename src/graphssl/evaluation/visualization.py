@@ -67,7 +67,7 @@ def extract_embeddings(
             inputs of this extraction (one pass, no gradient, no label) on a copy of
             the model, then extracts in eval mode. An untrained encoder holds the
             initial statistics (mean 0, variance 1: its BatchNorm layers leave their
-            input unchanged), a trained one the statistics of its training passes;
+            input approximately unchanged, up to epsilon), a trained one the statistics of its training passes;
             ``"graph"`` evaluates both with statistics of the same graph.
 
     Returns:

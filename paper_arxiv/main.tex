@@ -44,23 +44,25 @@
 % the result files. American spelling throughout.
 
 \begin{abstract}
-Improving on a randomly initialized graph encoder does not establish an advantage over using
-node features and graph structure without pretraining. We separate these comparisons in a
-controlled study of eight self-supervised objectives and three encoder architectures for
-transductive node classification. On six benchmarks, the mean pretrained graph convolutional
-network improves on initialization, but falls below a linear classifier on twice-propagated
-features on five graphs and is close on PubMed, when each representation receives a
-validation-selected probe. Follow-ups with prespecified decision rules delimit this result:
-joint tuning gives the objective average a 1.35-point advantage on PubMed; with one training
-label per class, Cora gains 8.7 points. On three heterophily benchmarks, we select among raw, propagated and concatenated
-features; the largest pretrained average advantage is 0.44 ROC-AUC points on
-Minesweeper, where the untrained encoder is stronger still. Evaluation also changes the apparent
-benefit of training: across nine dataset--architecture settings, recomputing BatchNorm
-statistics without changing weights reduces the short probe's excess gain over a regularized
-probe from 6.4 to 0.6 points. Objective rankings are more consistent across linear probes than
-across architectures. These results motivate evaluating pretraining through both absolute
-performance and explicit reference comparisons, with the extraction and probe protocols held
-in view.
+A graph encoder can improve after self-supervised training without outperforming a classifier
+on fixed graph features. More subtly, its measured improvement can change without updating
+any encoder weight. We investigate what these observations allow us to conclude about the
+added value of pretraining, crossing eight objectives with three architectures for frozen
+transductive node classification. On six benchmarks, the average pretrained graph
+convolutional network improves on initialization. Its mean difference from fixed two-hop
+propagation is negative on all six, with seed intervals below zero on five, when each
+pipeline receives a validation-selected probe. This average does not
+describe a selected method: retrospective selection using search-stage validation identifies
+methods that beat a broader fixed-feature family on two graphs, evaluated on training seeds
+held out from selection.
+We then examine the measurement of the training gain itself. Recomputing BatchNorm statistics
+on the unlabeled graph, with weights fixed, reduces a short probe's excess gain over a
+regularized probe from 6.4 to 0.6 percentage points across nine dataset--architecture settings.
+On Coauthor CS, a scalar-rescaling control isolates sensitivity to embedding scale while preserving the
+available linear decision boundaries. Objective rankings are more stable across probes than
+across architectures. Convincing evidence about pretraining therefore requires both an
+architecture-matched starting point and a competitive fixed-feature alternative, together
+with the protocols and settings under which their scores were obtained.
 
 \end{abstract}
 
@@ -72,52 +74,52 @@ responsibility for the content.}}
 \section{Introduction}
 \label{sec:intro}
 
-Graph self-supervised learning (SSL) trains an encoder on unlabeled nodes and edges, then
-measures its usefulness by fitting a classifier to the frozen representations. A natural
-reference is the same encoder at initialization: the difference measures what the training
-procedure added to that starting point. A second question matters just as much: could a
-simpler use of the features and graph achieve the same predictive performance?
+On Cora, a graph convolutional network (GCN) improves from 73.2\% accuracy at initialization
+to 80.1\% after self-supervised pretraining, averaged over eight objectives. Yet mixing each
+paper's word features with those of its citation neighbors twice, without learning an
+encoder, gives 82.0\%. All three representations receive linear classifiers selected by the
+same validation rule. The same trained models therefore have a positive 6.85-point training
+gain and a negative $-1.90$-point difference from fixed propagation. What, then, has
+pretraining added?
 
-Consider predicting a paper's topic from its words and citations. A graph convolutional
-network (GCN) on Cora improves from 73.2\% accuracy at initialization to 80.1\% after
-pretraining, averaged over eight objectives. Yet mixing each paper's word features with
-those of its neighbors twice, with no learned encoder, gives 82.0\%. All three scores use
-linear classifiers selected by the same validation rule. The 6.85-point training gain and
-the $-1.90$-point difference from fixed propagation describe the same pretrained models.
-The strongest individual objective reaches 82.1\%: the average is a summary of a fixed
-experimental grid, not a bound on what a selected method can achieve.
+The comparisons answer different questions. The initialized encoder establishes whether the
+training procedure improved its starting point. Fixed graph features establish what a
+simpler predictive pipeline can achieve from the same inputs. Neither comparison substitutes
+for the other. Nor does an average over objectives answer the practical question of which
+method to deploy: selecting an objective and its configuration can produce a stronger
+pipeline. We investigate the evidence required to distinguish these conclusions, rather than
+use any one score as a general verdict on graph self-supervised learning (SSL).
 
-Both ingredients of this comparison have precedents. Simplified graph convolution uses a
-linear classifier on propagated features \citep{wu2019sgc,nt2019revisiting}; DGI, BGRL and
-FastGCL report strong untrained graph encoders
-\citep{velickovic2019dgi,thakoor2022bgrl,wang2022fastgcl}. Our contribution is to examine the
-two references together, and to test how evaluation changes the conclusions drawn from them.
-We cross eight objectives with three architectures, then vary the classifier---the
-\emph{probe}---on the same saved encoders. This separates changes in training from changes
-in how a representation is evaluated.
+A second question is less apparent. Even when the initialization is the relevant reference,
+is its score being measured adequately? Training changes BatchNorm statistics as well as
+weights, and a finite-budget classifier can respond differently to the scales of pretrained
+and untrained embeddings. A measured gain could consequently change while every encoder
+weight remains fixed. Distinguishing such a change from an improvement in the predictive
+features requires interventions on the evaluation of both endpoints.
 
-The resulting account has three parts. First, the Cora example extends to the other main
-graphs: the average pretrained GCN improves on initialization on all six, but does not
-consistently outperform fixed propagation (Section~\ref{sec:graph}). Follow-ups with rules
-fixed before their runs test additional graphs, scarce training labels and joint tuning.
-They reveal specific advantages, including tuned PubMed and Cora with one label per class,
-while showing why a fixed reference must retain raw features on graphs where averaging can
-be destructive. These findings concern the observed objectives, architectures and search
-budgets; they do not establish a general limit on graph SSL.
+The ingredients are established. Simplified graph convolution uses a classifier on fixed
+propagated features \citep{wu2019sgc,nt2019revisiting}; DGI, BGRL and FastGCL report competitive
+random encoders \citep{velickovic2019dgi,thakoor2022bgrl,wang2022fastgcl}. PyGCL studies the
+components of contrastive learning, and \citet{ma2024gcleval} show the sensitivity of graph SSL
+rankings to hyperparameters and downstream tasks \citep{zhu2021pygcl}. Prior work also studies
+probe normalization and inference-time BatchNorm statistics
+\citep{lee2023normalization,wu2021batchnorm}. These findings motivate a further empirical
+question: how do the references and their evaluation jointly affect the evidence attributed
+to pretraining? We address it by comparing alternative pipelines and by perturbing extraction
+and probing on the same saved models. The contribution is this controlled investigation;
+neither the reference baselines nor the arithmetic of their score differences is new.
 
-Second, even the gain over initialization depends on how that initialization is evaluated
-(Section~\ref{sec:probe}). On Coauthor CS a short probe reports a 9.5-point gain. Recomputing
-BatchNorm statistics on the unlabeled graph, without changing any encoder weights, reduces it
-to 1.8 points, mostly by raising the untrained score. A regularized probe on the original
-embeddings already reports only 1.5 points. This intervention shows why training gains must
-specify both the representation extraction and the classifier.
-
-Finally, changes in the size of a gain need not change which objective ranks highest.
-Within an architecture, objective rankings agree more across linear probes than they do
-across architectures (Section~\ref{sec:robust}). Changing the prediction target on the same
-citation graph can also reverse a training gain. Together, these results support a practical
-standard: report what pretraining improves upon, how that difference is measured, and the
-settings in which an objective comparison is supported.
+The investigation proceeds from reference choice to reference measurement, then to the scope
+of the resulting conclusions. We first establish the disagreement illustrated by Cora and
+ask whether tuning, scarce training labels or different graphs change it
+(Section~\ref{sec:graph}). A validation-selected SSL method does outperform fixed propagation
+on several graphs, refining the interpretation of the objective average. We then hold weights
+fixed and test how normalization statistics and embedding scale change the apparent training
+gain (Section~\ref{sec:probe}). Finally, we distinguish the stability of that gain from the
+stability of objective rankings across probes, architectures and prediction tasks
+(Section~\ref{sec:robust}). Together, these comparisons establish what specific empirical
+contrasts can support. They do not provide a causal decomposition of representation quality
+or a bound on the performance of graph SSL.
 
 \section{Experimental framework}
 \label{sec:setup}
@@ -128,7 +130,8 @@ encoder while fitting the classifier. The setting is transductive: the features 
 of test nodes are available during pretraining, and their labels are held out for evaluation. The classifier can receive the raw feature matrix $X$, or
 the fixed representation $P=\hat A^2X$, where $\hat A$ is the symmetrically normalized
 adjacency with self-loops: $\hat A=\tilde D^{-1/2}(A+I)\tilde D^{-1/2}$, where $\tilde D$ contains the row sums of $A+I$ \citep{wu2019sgc}. Only the classifier learns weights in these two
-pipelines. Alternatively it receives the output of an encoder at initialization ($U$) or
+pipelines: $X$ measures performance accessible from the attributes directly, and $P$ adds
+a fixed use of the graph. Alternatively it receives the output of an encoder at initialization ($U$) or
 after SSL training from that initialization ($T$). The graphs are undirected or symmetrized before propagation. The two-step propagation matches the
 operator and receptive-field depth of the GCN. For the other two encoder architectures it serves as an
 alternative predictive pipeline. Width, nonlinearities and feature transformations can all
@@ -142,7 +145,8 @@ The two differ by the score gap between the references,
  G = D + \big[a(P)-a(U)\big].
 \]
 A large gap between the references leaves room for a positive $G$ even when $D$ is negative.
-The identity compares the performance of three pipelines. It makes no assumption about how
+The identity is bookkeeping for three predictive pipelines, not a new estimator or an
+additive decomposition of representation quality. It makes no assumption about how
 much information an embedding contains or which component caused a particular prediction.
 
 \paragraph{Two evaluation rules.}
@@ -163,11 +167,13 @@ BatchNorm statistics unless specified otherwise.
 We train each objective on three encoder architectures, called backbones: a GCN \citep{kipf2017gcn}, a graph isomorphism network (GIN)
 \citep{xu2019gin} and a local-attention graph Transformer \citep{shi2021unimp}. All have two
 layers of width 256, batch normalization and no dropout. Each objective includes the heads
-and augmentations required by its loss. We use DGI, node-level GraphCL, BGRL, AFGRL,
+and augmentations required by its loss. We use DGI, node-level GraphCL (a GRACE-style
+contrastive objective), BGRL, AFGRL,
 VICReg, Barlow Twins, GraphDINO and GraphMAE. The six main datasets use 300 full-batch AdamW updates
 at learning rate $5\cdot10^{-4}$ \citep{loshchilov2019adamw} and common PyTorch Geometric
 implementations \citep{fey2019pyg}. Sharing a recipe lets us change the objective while
-holding the encoder and budget fixed. Its suitability for each objective is an empirical
+holding the encoder and update count fixed. Equal updates do not imply equal computational
+cost or convergence. Its suitability for each objective is an empirical
 question, which Section~\ref{sec:stress} examines with a joint search over each objective's
 hyperparameters. Appendix~\ref{app:protocol} gives the implementations and the sensitivity experiments.
 
@@ -188,7 +194,9 @@ We average accuracy over seeds for each objective, then weight all objectives eq
 budget checks use only three seeds for two costly objectives on Coauthor CS. The main grids and
 WikiCS have ten matched training seeds per objective, ogbn-arxiv three. Multiple probe
 initializations on one checkpoint are averaged within that checkpoint. Random label splits
-are separate sensitivity analyses. The joint search retrains each selected configuration
+are separate sensitivity analyses, whose probe rules and label counts can differ from the
+primary evaluation. Appendix~\ref{app:attribution} reports their observed ranges.
+The joint search retrains each selected configuration
 with five seeds. For the primary contrasts we bootstrap whole seed indices,
 keeping all eight objectives and their shared untrained encoder together. The fixed features
 are scored once. Intervals are 2.5th and 97.5th percentiles of 10{,}000 draws, conditional on
@@ -207,11 +215,34 @@ majority rules are descriptive decision criteria, not simultaneous significance 
 \subsection{Six graphs under the shared recipe}
 
 On each of the six main graphs, the average pretrained GCN improves over its initialization.
-With validation-selected probes the mean is below fixed propagation on five graphs and
-close on PubMed (Figure~\ref{fig:propagation}). The difference between the comparisons is already visible
+With validation-selected probes the mean is below fixed propagation on all six graphs.
+The joint-seed interval is below zero on five and spans zero on PubMed
+(Figure~\ref{fig:propagation}). The difference between the comparisons is already visible
 before training. On Cora, for example, propagated features score 8.75 points above the untrained GCN.
 Training gains 6.85 points on average, leaving a propagation-relative advantage of $-1.90$.
 On Coauthor CS, both references already exceed 91\%, and there is much less room to improve.
+
+\begin{table}[htb]
+  \centering\small
+  \caption{Absolute scores behind the two comparisons. Test accuracy (\%), with the same
+  validation-selection rule applied separately to each representation. The GCN columns
+  use the shared recipe and ten seeds; the pretrained column averages eight objectives.
+  These initialized encoders are not references for differently configured tuned models.}
+  \label{tab:four-references}
+  \begin{tabular}{@{}lrrrr@{}}
+\toprule
+Dataset & Features $X$ & Fixed $P$ & Initial $U$ & Pretrained $T$ \\
+\midrule
+Cora & 60.2 & 82.0 & 73.2 & 80.1 \\
+CiteSeer & 62.4 & 72.3 & 59.1 & 66.8 \\
+PubMed & 72.9 & 79.7 & 73.9 & 79.5 \\
+Computers & 79.9 & 89.5 & 87.2 & 88.5 \\
+Photo & 86.8 & 92.8 & 91.9 & 92.2 \\
+Coauthor CS & 92.1 & 93.1 & 91.1 & 92.4 \\
+\bottomrule
+\end{tabular}
+
+\end{table}
 
 \begin{figure}[htb]
   \centering
@@ -249,23 +280,26 @@ Amazon and Coauthor datasets and on dense WikiCS, both probes give the same sign
 \subsection{When does the advantage change?}
 \label{sec:stress}
 
-The shared recipe, the number of labels and the choice of graphs are ours, and each could
-favor propagation. Before running four follow-ups, we wrote down what would overturn the
+The shared recipe may understate a useful method's performance, the labeled set may favor
+a simple classifier, and averaging may suit the selected graphs unusually well. These are
+different explanations for the initial observation. Before running four follow-ups, we wrote down what would overturn the
 comparison (Table~\ref{tab:prereg}): a mean pretrained advantage over the fixed-feature
 reference of at least one point, with a 95\% interval above zero. The required number of
 graphs differs by test. These are decision thresholds for revising a claim, not tests of
 equivalence or bounds on the best method. One
-follow-up adds a graph, WikiCS. The other three change the recipe, the labels and the kind
-of graph, and Figure~\ref{fig:stress} compares their outcomes.
+follow-up adds WikiCS; the others change the recipe, the labels and the graph family.
+We also revisit the practical choice of an objective using the completed search records.
+That additional selection analysis is retrospective, even though it uses validation scores only.
 
 \begin{figure}[!htb]
   \centering
   \includegraphics[width=\linewidth]{fig_stress_tests}
-  \caption{The propagation comparison under three tests whose decision rules were fixed
-  before their runs. Every marker is a pretrained mean minus a fixed-feature reference;
-  the shaded region starts at the prespecified one-point margin. Top: each objective's
-  configuration chosen on validation from a joint search, five seeds held out from configuration selection, against
-  $\hat A^2X$; arrows start at the shared recipe of Figure~\ref{fig:propagation}. Middle: probes refit with
+  \caption{Where does pretraining exceed fixed features? Every marker is a pretrained score
+  minus its reference. Top uses $\hat A^2X$: the shared-recipe mean, tuned objective mean and one objective
+  selected using search-stage validation scores only. Both tuned estimates use final seeds
+  0--4; the selected-objective analysis is retrospective. Whiskers condition on the completed
+  search. The shaded one-point margin belongs to the original objective-average rules.
+  Middle: probes refit with
   1 to 20 training labels per class, one marker per graph (the six main graphs and WikiCS);
   the rule needed four graphs at one budget. Bottom: three heterophilous graphs, each
   backbone's average over eight objectives against the best of $X$, $\hat A^2X$ and
@@ -288,11 +322,31 @@ CiteSeer remains 2.4 points below. The search tends to lift the weakest objectiv
 Cora GraphDINO gains 5.4 points over the shared recipe, while GraphCL, already the best, gains
 1.6.
 Individual tuned objectives exceed propagation on five of the six graphs; the maximum
-observed advantage is 1.7 points on Cora and 3.0 on PubMed. These maxima are descriptive,
-not validation-selected method comparisons (Table~\ref{tab:e11}). The average therefore
-characterizes this set of objectives, not the result of deploying its best member. Comparisons
+observed advantage is 1.7 points on Cora and 3.0 on PubMed. These maxima describe the test
+results and cannot be treated as outcomes of method selection (Table~\ref{tab:e11}). Comparisons
 with the original grid also change the device on three graphs; same-device, one-seed anchors
 are reported separately in Appendix~\ref{app:e11}.
+
+\paragraph{Selecting one method for use.}
+The practitioner need not deploy the objective average. We retrospectively select one
+objective per graph using the mean validation score of its chosen configuration on search
+seeds 100--102. The selection never uses final seeds 0--4, whose test scores evaluate the
+chosen pipeline with E11's two-probe rule. The search itself uses the default probe.
+GraphCL is selected on Cora and PubMed, exceeding propagation by
+$1.72\ [0.98,2.46]$ and $1.68\ [1.10,2.22]$ points. GraphMAE is selected on Coauthor CS,
+with a smaller advantage of $0.46\ [0.38,0.53]$ points. The selected methods trail propagation
+on the remaining three graphs (Figure~\ref{fig:stress}, top;
+Appendix~\ref{app:attribution}). Thus the objective-average result understates the performance
+of a validation-selected method on some graphs. Its positive outcomes provide evidence for
+specific learned pipelines, conditional on the search, split and probe; they do not establish
+a general pretraining benefit. The tuned architectures also differ from the shared ones,
+so their training gains require matching their own initializations.
+For five graphs we replay the full model constructor with matching PyTorch and PyG versions
+and rescore both endpoints together; the archived shared-recipe initial states provide a
+check on this reconstruction. The selected CiteSeer model gains 21.5 points over its
+replayed initialization while remaining 0.62 points below propagation. PubMed is excluded
+from this comparison because its original initialization environment differs
+(Appendix~\ref{app:attribution}).
 
 \paragraph{Fewer labels for the probe.}
 Self-supervision is often motivated by scarce labels. We refit the probes on the same frozen
@@ -338,6 +392,19 @@ Transformer reaches 90.3 ROC-AUC points, above the pretrained mean of 89.8. Thus
 advantage over fixed features cannot be attributed to pretraining. The appropriate reference
 changes with the graph, and both comparisons remain necessary.
 
+\paragraph{Using the same fixed-feature family across graphs.}
+The heterophily result raises a further question: does restricting the other graphs to two
+propagation steps favor SSL? In a retrospective sensitivity analysis, we select among
+$X$, $\hat AX$, $\hat A^2X$ and $[X,\hat AX,\hat A^2X]$ on every main graph, WikiCS and the
+three heterophily benchmarks. Selection uses validation only, including the probe choice.
+Two-step propagation remains selected on the citation graphs, Computers and WikiCS.
+Concatenation raises the reference to 94.1\% on Photo and 94.4\% on Coauthor CS. Thus the
+validation-selected SSL methods retain their advantages on Cora and PubMed, while the
+Coauthor CS advantage over two-step propagation disappears: the selected model is now
+0.89 points below the fixed family. The three heterophily choices are unchanged.
+This analysis strengthens the alternative pipeline without altering any original decision
+rule (Appendix~\ref{app:attribution}).
+
 \paragraph{Width and evaluation details.}
 Under validation selection on Cora a projection of the propagated features onto 256 principal
 components retains 81.5\% accuracy, close to the original 82.0\% and above the mean pretrained
@@ -369,9 +436,12 @@ encoder, each layer uses stored means and variances. At initialization these lay
 evaluation mode \citep{ioffe2015bn}. After training, the stored statistics reflect repeated
 passes through the encoder. On Coauthor CS the untrained GCN therefore presents the probe
 with much smaller feature scales than its pretrained counterparts.
-We reset the BatchNorm running statistics and recompute them in one unlabeled pass over the
-full graph, then extract embeddings in evaluation mode. The weights stay fixed, but the
-embeddings can change. The full graph is available at inference in this transductive design.
+On a copy of the model, we reset BatchNorm's running statistics and counters, use cumulative
+averaging for one unlabeled full-graph pass, then extract embeddings in evaluation mode.
+Only BatchNorm enters training mode; dropout stays disabled. The stored variance is the
+unbiased variance of each layer's inputs during that pass. The weights stay fixed, but
+the model state and embeddings change. This uses unlabeled data, available at inference in
+the transductive design (implementation audit in Appendix~\ref{app:attribution}).
 With this intervention the short probe scores the untrained GCN at 90.1\% and the pretrained
 GCNs at 91.9\% on average. The gain falls to 1.8 points. The pretrained scores changed very
 little across the intervention, whereas the short probe gained almost eight points on the
@@ -381,9 +451,12 @@ untrained encoder alone.
   \centering
   \includegraphics[width=\linewidth]{fig_calibration_example}
   \caption{Which score moves when the encoder's normalization statistics are recomputed?
-  Each panel follows the same Coauthor CS GCNs through one unlabeled graph pass, keeping
+  The first two panels follow the same Coauthor CS GCNs through one unlabeled graph pass, keeping
   their weights fixed. The upper line averages eight pretrained objectives. The lower line
-  follows their shared untrained reference. Each panel holds the classifier protocol fixed.}
+  follows their shared untrained reference. Each holds the classifier protocol fixed.
+  Right: short-probe gain minus regularized-probe gain for the nine Amazon/Coauthor
+  dataset--backbone settings; thin lines show settings and the thick line their mean.
+  The right panel has its own scale and reports a difference of gains.}
   \label{fig:probe-scatter}
 \end{figure}
 
@@ -395,12 +468,27 @@ steps raises untrained accuracy to 89.2\% and reduces the gain to 2.3 points. Gi
 (Table~\ref{tab:probe-ablation}). Both feature scaling and the finite fit budget matter here.
 The longer protocol also changes the stopping rule.
 
+\paragraph{A scale change that preserves linear decision boundaries.}
+BatchNorm can change geometry as well as scale. To separate these effects, a retrospective
+control multiplies each saved Coauthor CS GCN embedding by a positive scalar. For three
+encoder seeds and all eight objectives, we match each representation's mean node norm to
+the mean norm of the pretrained representations, using no labels. This rescales the
+untrained embeddings by about 26 times. Every original affine linear decision boundary is
+still attainable by rescaling the classifier weights inversely. Yet with the same five
+classifier initializations and 100 Adam updates, the mean training gain falls from 9.6 to
+1.2 points: untrained accuracy rises from 82.2\% to 90.6\%, while the pretrained mean stays
+at 91.8\%. Training-node standardization gives a 2.3-point gain under either scaling; the
+regularized probe gives 1.4 points under both. Appendix~\ref{app:attribution} also reports
+fixed multipliers of 0.1 and 10. Global scale alone is sufficient to produce a large
+measurement change in this example. It does not explain every effect of BatchNorm,
+particularly when recalibration changes intermediate feature geometry.
+
 \paragraph{Does the effect extend beyond Coauthor CS?}
 For each dataset and backbone, we subtract the gain measured by the regularized probe from
 the gain measured by the short probe. A positive difference means the short probe reports
 more improvement from the same pretraining. Across the nine combinations of the three backbones with Amazon Computers, Amazon Photo and
 Coauthor CS, the short probe's mean excess gain falls from 6.4 to 0.6 points
-(Figure~\ref{fig:calibration-grid}, Appendix~\ref{app:e7}). This meets the prespecified criterion of a reduction by more
+(Figure~\ref{fig:probe-scatter}, right; full grid in Appendix~\ref{app:e7}). This meets the prespecified criterion of a reduction by more
 than half. Recomputing statistics for the untrained encoder alone, a descriptive check, leaves
 0.4 points. Together these results locate most of the excess in the interaction of the short
 probe with the untrained encoder's initial statistics. Other probes and architectures can
@@ -431,7 +519,10 @@ We therefore examine separately how often the trained objectives retain their or
 
 \subsection{Changing the probe, backbone or training recipe}
 
-Does picking an objective on one encoder help on another? On Cora, the BGRL
+The previous section changes how much training appears to help. If only the shared
+untrained score moves, every objective's gain shifts equally and their ordering is unchanged.
+Relative superiority therefore needs its own evidence: does picking an objective on one
+encoder help on another? On Cora, the BGRL
 objective has a higher mean test accuracy than AFGRL with a GCN. Their order reverses with a graph isomorphism
 network (GIN). GraphCL stays near the top with either architecture.
 Figure~\ref{fig:rank-transfer} shows the absolute scores for all eight objectives.
@@ -532,7 +623,11 @@ In the original evaluation (A2 GPU for encoders, CPU for fixed features), the me
 GCN falls 1.0 point below propagation on subjects and exceeds it by 3.1 points on years.
 The untrained GCN already exceeds propagation on years. As on the heterophilous graphs of
 Section~\ref{sec:stress}, two-step propagation is a weak reference when few edges join
-nodes with the same label. We did not score the side-by-side features on this task. The training reference changes the
+nodes with the same label. A retrospective extension now selects among the same four
+fixed-feature families used above, retaining this task's default probe. The side-by-side
+features reach 41.6\%, against 39.0\% for two-step propagation. The original pretrained GCN
+mean of 42.1\% is only 0.5 points above this stronger reference; the untrained GCN falls below
+it (Appendix~\ref{app:attribution}). The training reference changes the
 interpretation again. Under stored statistics in the paired Mac GPU evaluation, the mean GCN
 gain is $-1.0$ points on subjects and $+2.4$ points on years. With graph statistics both gains
 are $+0.3$ points (Table~\ref{tab:arxiv-tasks}). In particular, recalibration raises untrained
@@ -556,17 +651,21 @@ positive gain under that recipe limits what one can infer from the shared-recipe
 \section{Discussion}
 \label{sec:recommendations}
 
-The fixed-feature, untrained and pretrained scores serve different purposes. Propagated features establish what a classifier
-can achieve using local graph structure and the input attributes without learning encoder
-weights. An architecture-matched random encoder establishes the starting point of pretraining.
-The pretrained encoder gives the endpoint under a particular recipe. On Cora, the gap between
-the two references is large enough to change the sign of the comparison. Which fixed pipeline
-is competitive depends on the graph: keeping raw features beside propagated ones is
-particularly effective on Roman-empire and Minesweeper. On Coauthor CS, a
-change in extraction or probe fitting can move the measured starting point much more than the
-endpoint. On ogbn-arxiv, changing what the probe predicts can change both comparisons.
-These are statements about accessible predictive performance for a task. Linear-probe accuracy
-alone cannot establish what other information an embedding encodes.
+The evidence for pretraining depends on the statement being made. Improvement over a matched
+initialization establishes a gain for that training procedure and evaluation. It does not
+establish an advantage over a competitive alternative without encoder training. A selected
+pipeline can provide that comparison: the validation-selected GraphCL configurations
+on Cora and PubMed exceed even the expanded fixed-feature family. On Coauthor CS, the same
+expansion removes the selected method's advantage over two-step propagation. These outcomes
+make reference strength part of the empirical question, rather than a fixed judgment about SSL.
+
+The normalization and rescaling controls then identify a difficulty within the training-gain
+comparison itself. Its starting point can move much more than its endpoint under the same
+measurement change. A classifier's attainable linear decision boundaries can even remain
+unchanged while its finite-budget score moves substantially. Finally, rankings that are
+stable across probes need not transfer to another architecture or task. These controlled
+contrasts delimit what a reported gain supports; they do not decompose the information in
+an embedding or identify a universal effect of self-supervised learning.
 
 \subsection{Relation to prior work}
 \label{sec:related}
@@ -602,33 +701,42 @@ In vision, rankings of self-supervised pretext tasks can change across architect
 \citep{kolesnikov2019revisiting}. Work on linear evaluation has examined task selection,
 regularization, feature scaling and the probe's generalization error
 \citep{goyal2019scaling,kornblith2019transfer,lee2023normalization,marks2024probing,dubois2023risk}.
-Batch-normalization statistics at evaluation can also affect accuracy \citep{wu2021batchnorm}.
-These choices act on both terms of a graph SSL training gain because each term requires a
-separate probe fit. We build on prior analyses of benchmark variance and reproducibility
+\citet{lee2023normalization} show that normalization before the probe stabilizes visual SSL
+scores across fitting hyperparameters. \citet{wu2021batchnorm} study inference statistics
+recomputed at fixed model weights and their differences from training-time moving averages.
+We do not introduce either mechanism. We use fixed-weight and global-rescaling controls to
+measure their unequal effects on pretrained and untrained graph encoders: a training gain
+requires two separate probe fits, and changing their difference can change its interpretation. We build on prior analyses of benchmark variance and reproducibility
 \citep{bouthillier2021variance,summers2021nondeterminism,pham2020variance} by estimating their
 effects on both the gain and the ordering of objectives.
 
 
 \subsection{What to report in a frozen-encoder study}
 \begin{enumerate}
-  \item \textbf{Show the starting points and endpoints together.} Report absolute scores for
-  raw features, an appropriate fixed-feature pipeline, a matched untrained encoder and each
-  pretrained encoder. On heterophilous graphs, include a pipeline that keeps the raw features
-  beside the propagated ones. Give seed-paired training gains and differences from the fixed pipeline.
-  Explain how its propagation, width and preprocessing relate to the encoder.
-  \item \textbf{Specify how the scores were obtained.} Give the split, validation-selection
-  rule, feature scaling, penalty grid, solver, optimization budget and stopping rule. State
-  which normalization statistics produced the embeddings. For a transductive BatchNorm
-  encoder, reporting both initial and graph-calibrated random-encoder scores documents how
-  much the choice matters.
-  \item \textbf{Attach uncertainty to the comparison being made.} Identify training seeds,
-  repeated probe fits and label splits separately. Preserve shared seeds and references when
-  resampling an objective average. Report effect sizes alongside ranks, especially when
-  objectives lie within a fraction of a point.
-  \item \textbf{Specify where a method comparison holds.} Give results by backbone and task,
-  including the training budget, validation rule for tuning and checkpoints, and hardware.
-  A claim of transfer requires observations in the settings to which it refers.
+  \item \textbf{State both reference comparisons.} The Cora example motivates reporting
+  absolute scores for $X$, an appropriate fixed-feature family, the matched initialization
+  and the pretrained encoder, with both $G$ and $D$. The Photo and Coauthor results show
+  why retaining raw features alongside propagation is useful beyond heterophily benchmarks.
+  \item \textbf{Describe how both endpoints are measured.} The Coauthor CS interventions
+  motivate reporting normalization statistics, preprocessing, probe optimizer, penalty and
+  fitting budget. Calibration tests dependence on extraction; positive global rescaling
+  tests classifier fitting while preserving attainable affine decision boundaries.
+  \item \textbf{Separate a selected method from summaries of a grid.} The E11 reanalysis
+  motivates reporting the validation-selection rule, held-out evaluation seeds, search
+  budget and chosen architecture. Give the objective average and descriptive test maximum
+  different labels. Transfer to another architecture or task requires evidence there.
+  \item \textbf{Match uncertainty and practical magnitude to the claim.} The near-zero
+  differences and split sensitivities motivate reporting effect sizes alongside intervals
+  and ranks. Preserve shared initializations in seed resampling; distinguish encoder seeds,
+  probe fits and label splits. A small conditional interval does not establish equivalence
+  or consistency across labeled-node selections.
 \end{enumerate}
+
+The untrained reference also served a diagnostic purpose during development: it exposed
+plausible-looking results from incorrect normalization handling and a DGI implementation
+that let real and corrupted graphs use separate batch statistics
+(Appendix~\ref{sec:details}). This is a practical reason to retain the starting-point
+comparison even when the fixed-feature pipeline is stronger.
 
 \subsection{Limitations}
 \label{sec:limitations}
@@ -659,18 +767,19 @@ precision. The joint search ran each graph on one of three devices. Hardware and
 vary across datasets. Matched machine reruns and provenance checks document differences
 including changes in validation-selected penalties with thread count
 (Appendices~\ref{app:protocol} and~\ref{sec:seeds}). A small seed interval or a failure to
-exceed a prespecified threshold supplies no formal test of equivalence.
+exceed a prespecified threshold supplies no formal test of equivalence. The new method
+selection, uniform reference family and scale control are retrospective. The scale control
+uses three seeds on one graph; tuned initial states are reconstructed under audited matching
+constructors and software, not recovered from archived initial checkpoints. We do not
+reconstruct the tuned PubMed initialization across its different software environment.
 
 \paragraph{Conclusion.}
-A graph SSL training gain answers a relative question: what changed from a specified
-initialization under a specified evaluation? Across our benchmarks, that gain often coexists
-with little or no average advantage over fixed graph features. Tuning and scarce labels
-produce meaningful exceptions, and a small positive fixed-feature advantage on Minesweeper
-coexists with a negative training gain. Recomputing normalization statistics further shows
-that the measured starting point can move without learning any weights. Reporting both
-references, the absolute scores and the evaluation rule makes these outcomes distinguishable.
-An objective's ranking then needs separate evidence for the architecture, recipe and task
-where it will be used.
+Convincing evidence about graph pretraining must identify what improves, compared with what,
+and under which evaluation. Our selected methods sometimes exceed strong fixed features;
+our controlled interventions show why a training gain alone cannot establish that result.
+The size of a gain and the ordering of objectives then require separate checks across
+architectures and tasks. Reporting both references, absolute scores and the selection and
+measurement protocols makes these different outcomes distinguishable.
 
 
 \paragraph{Code and data.} The accompanying supplement contains the experiment code, configurations and per-seed results
@@ -1568,6 +1677,261 @@ model initializations. Over three seeds our implementation reaches 72.31 $\pm$ 0
 71.32 $\pm$ 0.10\% test accuracy, against 72.53 $\pm$ 0.09 and 71.64 $\pm$ 0.12 in the paper; the
 untrained encoder gives 70.23 $\pm$ 0.18 and 69.53 $\pm$ 0.03, against 69.90 and 68.94. Pretraining therefore improves test accuracy by 1.79 points in our run
 and by 2.70 points in the published comparison.
+
+\FloatBarrier
+\section{Retrospective analyses of the interpretation of training gains}
+\label{app:attribution}
+
+These analyses were added after the primary results were observed. Their rules and executed
+code are documented separately from the earlier decision records. They reuse saved search
+records or frozen checkpoints; no encoder was retrained. Table~\ref{tab:prereg} and all
+original thresholds remain unchanged.
+
+\subsection{Selecting an objective without consulting final test scores}
+
+For each dataset and objective, we reconstruct the original 17-configuration search from its
+per-seed records: seed 100 ranks the configurations; the best three also use seeds 101 and
+102; their mean validation accuracy chooses a configuration. We then select the objective
+with the highest such mean validation accuracy, breaking an exact tie lexicographically by
+objective name. Only after freezing these choices do we read the final-seed evaluations.
+The final evaluation uses seeds 0--4, retaining the original validation-based choice between
+two probes. The search uses the default probe. Its recorded test scores are never inputs to
+either selection. Final seeds are independent of the search seeds, but use the same graph
+and labeled-node split.
+
+\begin{table}[htb]
+  \centering\footnotesize
+  \caption{Retrospective objective selection from E11. Search validation averages seeds
+  100--102; final test averages seeds 0--4. $D$ compares the selected pipeline with two-step
+  propagation. Oracle $D$ is the largest observed final test mean among objectives and is
+  not used for selection. Configuration IDs refer to the archived E11 search space.}
+  \label{tab:selected-pipeline}
+  \begin{tabular}{@{}lllrrrr@{}}
+\toprule
+Dataset & Selected objective & Config & Search val. & Final test & $D$ [95\% interval] & Oracle $D$ \\
+\midrule
+Cora & GraphCL & c09 & 80.87 & 83.72 & $+1.72$ [$+0.98, +2.46$] & $+1.72$ \\
+CiteSeer & GraphMAE & c10 & 72.40 & 71.68 & $-0.62$ [$-1.26, +0.18$] & $-0.62$ \\
+PubMed & GraphCL & c04 & 84.80 & 81.38 & $+1.68$ [$+1.10, +2.22$] & $+3.00$ \\
+Computers & VICReg & c07 & 90.81 & 89.22 & $-0.27$ [$-0.44, -0.18$] & $+0.02$ \\
+Photo & GraphMAE & c01 & 92.90 & 92.49 & $-0.31$ [$-0.46, -0.14$] & $+0.15$ \\
+Coauthor CS & GraphMAE & c11 & 93.27 & 93.53 & $+0.46$ [$+0.38, +0.53$] & $+0.46$ \\
+\bottomrule
+\end{tabular}
+
+\end{table}
+
+Intervals use 10{,}000 bootstrap draws of the five final seed indices, with random generator
+seed 20261129. They condition on the chosen objective and configuration, the fixed-feature
+fit, the graph and the split. They do not repeat configuration or objective selection and
+do not measure variability across labeled-node sets. The objective average, selected
+pipeline and oracle maximum are different summaries of the same search. In particular,
+PubMed's selected advantage is 1.68 points while its oracle advantage is 3.00 points.
+
+\subsection{Replaying the selected configuration's initialization}
+
+The tuned checkpoints contain their configuration and final state, but no initial state or
+initial-state hash. A fresh encoder with the same numerical seed would not by itself establish
+matching. We audit the runner: it calls \texttt{torch.manual\_seed} before constructing a
+\texttt{DataModule}, which consumes no random numbers, and then constructs the full model on
+CPU. The full constructor preserves the order of encoder and auxiliary-head initialization;
+we do not substitute an isolated encoder constructor. GraphDINO's teacher starts from the
+student encoder state, while BGRL evaluation uses the online encoder.
+
+On Cora, CiteSeer, Computers, Photo and Coauthor CS, the construction code and PyTorch/PyG
+versions match the archived run environment. For every selected objective and each of seeds
+0--4, replaying its shared-recipe constructor reproduces every tensor of the corresponding
+archived untrained encoder exactly. We then apply the same reconstruction to its chosen
+tuned configuration and score the reconstructed initialization and saved trained checkpoint
+together on CPU, with three threads and the two-probe validation rule. We also rescore the
+fixed reference. This is an audited deterministic replay, not independent evidence from
+an archived tuned initial state. PubMed used different PyTorch and PyG versions; we leave
+its tuned gain unreported rather than assume seed equivalence across those environments.
+
+\begin{table}[htb]
+  \centering\small
+  \caption{Both comparisons for the validation-selected tuned configurations, with their
+  starting points reconstructed under the audited replay. Each row averages five paired
+  seeds. Both encoder endpoints and the fixed reference are rescored together on CPU.
+  The gain interval resamples paired trained/untrained seeds.}
+  \label{tab:tuned-replay}
+  \begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Dataset & Replayed $U$ & Pretrained $T$ & Fixed $P$ & $G$ [95\% interval] & $D$ \\
+\midrule
+Computers & 88.41 & 89.22 & 89.49 & $+0.81$ [$+0.63, +1.00$] & $-0.27$ \\
+Photo & 91.01 & 92.49 & 92.79 & $+1.47$ [$+1.35, +1.60$] & $-0.31$ \\
+CiteSeer & 50.14 & 71.68 & 72.30 & $+21.54$ [$+18.72, +24.18$] & $-0.62$ \\
+Coauthor CS & 88.76 & 93.53 & 93.07 & $+4.78$ [$+4.50, +5.01$] & $+0.46$ \\
+Cora & 76.72 & 83.72 & 82.00 & $+7.00$ [$+6.00, +8.08$] & $+1.72$ \\
+\bottomrule
+\end{tabular}
+
+\end{table}
+
+The gain is positive on all five graphs, even when the selected model remains below the
+fixed reference. These comparisons do not attribute the improvement over the shared recipe
+to any one architectural or optimization change. They measure improvement from the selected
+configuration's own reconstructed starting point.
+
+\subsection{A positive-scaling control}
+
+For Coauthor CS, we extract the saved GCN embeddings for seeds 0--2, all eight objectives
+and the shared untrained encoder, on CPU with three threads. Let $n(R)$ be a representation's
+mean node norm. For each encoder seed, the norm-matching target is the mean of $n(T)$ over
+its eight pretrained objectives. Each representation is multiplied by its target-to-norm
+ratio, computed without labels. We also apply fixed multipliers 0.1, 1 and 10. None is
+selected using validation or test accuracy. Positive global scaling changes neither the
+family of attainable affine linear boundaries nor normalized angles; it can change a
+finite-budget fit with a fixed initialization and optimizer.
+
+Each short-probe comparison uses the same five classifier seeds, Xavier-initialized weights,
+zero bias, 100 full-batch Adam updates, learning rate 0.01 and no weight decay. We repeat
+these fits after training-node coordinate standardization. At the original and norm-matched
+scales, we also fit the default standardized, validation-regularized probe. Probe repeats
+are averaged within an encoder seed before objectives and encoder seeds are averaged.
+
+\begin{table}[htb]
+  \centering\small
+  \caption{Global-scaling control on Coauthor CS GCNs. Scores and gains are in percentage
+  points; $U$ and $T$ are accuracies. ``Standardized'' uses the same short probe after
+  coordinate standardization. The final column uses the default regularized probe.
+  Dashes mark fits not run. These are descriptive three-seed means.}
+  \label{tab:scale-control}
+  \begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Scaling & Short $U$ & Short $T$ & Short $G$ & Standardized $G$ & Regularized $G$ \\
+\midrule
+Original & 82.25 & 91.85 & +9.60 & +2.26 & 1.36 \\
+Norm matched & 90.60 & 91.84 & +1.24 & +2.26 & 1.35 \\
+$\alpha=0.1$ & 25.95 & 92.02 & +66.07 & +2.26 & -- \\
+$\alpha=10$ & 91.17 & 89.48 & -1.69 & +2.26 & -- \\
+\bottomrule
+\end{tabular}
+
+\end{table}
+
+The fixed multipliers also illustrate why selecting a favorable scale on test accuracy would
+be inappropriate: the short probe can make the same pretrained features appear to gain
+66.1 points or lose 1.7 points. Norm matching supplies a label-free, interpretable comparison;
+it reduces the original 9.6-point gain to 1.2 points. The standardized short-probe gain remains
+2.26 points across all four conditions, and the regularized gain changes by less than 0.01
+points. This control isolates global scale in one setting, not the entire effect of BatchNorm.
+The raw records include every multiplier, node norm, coordinate standard deviation,
+classifier training loss, validation/test score, checkpoint hash and executed-source hash.
+
+\subsection{Auditing the normalization intervention}
+
+Recalibration works on a deep copy, leaving the caller's parameters and buffers unchanged.
+It resets each tracked BatchNorm layer's running means, variances and batch counter, sets
+its momentum to \texttt{None}, and enables training mode only for BatchNorm. This requests
+cumulative averaging: with one full-graph batch, the stored mean and unbiased variance
+replace their reset values, rather than blend with them using the usual momentum.
+All other layers, including dropout, remain in evaluation mode, and gradients are disabled.
+After the pass, momentum settings are restored and the entire copy enters evaluation mode.
+No trainable parameter is updated. A regression test checks these properties, including
+exact parameter equality, the observed batch statistics and a batch counter of one.
+
+The graphs in these controls are processed in full; there is no neighbor sampling during
+recalibration. With several normalization layers, later layers observe the activations
+produced during the calibration pass. PyTorch uses a biased variance for normalization
+within that pass but stores the unbiased estimate for later evaluation. We therefore do not
+claim exact equality between calibration-pass and evaluation-pass activations. The operation
+uses unlabeled graph data and changes the encoder function despite leaving its weights fixed.
+
+\subsection{A common fixed-feature family}
+
+We select among $X$, $\hat AX$, $\hat A^2X$ and their side-by-side concatenation. Within each
+representation, the probe and penalty are selected on validation, then the representation
+is selected on validation; exact ties retain the listed order. The six main graphs and
+WikiCS are rescored together on CPU with three threads and both probes. E10 already contains
+all four families under both probes, so its records are reused. The year-prediction task
+retains its default probe; this extends the feature family there without introducing the
+second probe. We do not extend the subject-prediction task in this sensitivity analysis.
+
+\begin{table}[htb]
+  \centering\footnotesize
+  \caption{Retrospective fixed-feature family. Every numeric column uses that representation's
+  validation-selected probe, except arxiv-year, which uses the default probe throughout.
+  The selected family is chosen by validation, not by the largest number in this test table.
+  Minesweeper uses ROC-AUC; the others use accuracy (\%).}
+  \label{tab:fixed-family}
+  \begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Dataset & Selected family & $X$ & $\hat AX$ & $\hat A^2X$ & Concatenation & Selected test \\
+\midrule
+Cora & $\hat A^2X$ & 60.20 & 78.40 & 82.00 & 75.80 & 82.00 \\
+CiteSeer & $\hat A^2X$ & 62.40 & 71.60 & 72.30 & 72.30 & 72.30 \\
+PubMed & $\hat A^2X$ & 72.90 & 76.10 & 79.70 & 77.60 & 79.70 \\
+Computers & $\hat A^2X$ & 79.89 & 89.37 & 89.49 & 88.47 & 89.49 \\
+Photo & $[X,\hat AX,\hat A^2X]$ & 86.76 & 92.92 & 92.79 & 94.13 & 94.13 \\
+Coauthor CS & $[X,\hat AX,\hat A^2X]$ & 92.13 & 93.41 & 93.07 & 94.42 & 94.42 \\
+WikiCS & $\hat A^2X$ & 72.19 & 78.81 & 80.23 & 78.95 & 80.23 \\
+arxiv-year & $[X,\hat AX,\hat A^2X]$ & 34.89 & 39.85 & 38.99 & 41.57 & 41.57 \\
+Roman-empire & $[X,\hat AX,\hat A^2X]$ & 64.49 & 44.95 & 44.78 & 76.01 & 76.01 \\
+Amazon-ratings & $\hat A^2X$ & 39.10 & 41.01 & 42.90 & 41.78 & 42.90 \\
+Minesweeper & $[X,\hat AX,\hat A^2X]$ & 52.63 & 81.20 & 71.15 & 89.37 & 89.37 \\
+\bottomrule
+\end{tabular}
+
+\end{table}
+
+The family retains two-step propagation on the three citation graphs, Computers and WikiCS,
+and retains E10's original choices. Concatenation improves the practical reference on Photo,
+Coauthor CS and year prediction. The selected Cora and PubMed objectives remain ahead;
+Coauthor CS changes from $+0.46$ against two-step propagation to $-0.89$ against the expanded
+family. This is a comparison against an alternative pipeline with a different feature width,
+not an architecture-matched control or an exhaustive search over graph filters.
+
+\subsection{What the existing alternative splits support}
+
+The archived random-split evaluations use the default standardized probe, not the primary
+two-probe selection rule. Their 10/10/80 splits also change the label counts on the citation
+graphs; arxiv-year uses five 50/25/25 splits. For each split we first average model seeds
+within an objective and then the eight objectives. Table~\ref{tab:split-sensitivity} gives
+the observed distribution over splits without treating model seeds as additional independent
+label draws. These ranges are sensitivity summaries, not confidence intervals.
+
+\begin{table}[htb]
+  \centering\small
+  \caption{Existing random-split sensitivity of the shared-recipe GCN mean, relative to
+  two-step propagation, under the default probe. Neither the label resources nor the probe
+  rule are held equal to the main validation-selected comparison on every dataset.}
+  \label{tab:split-sensitivity}
+  \begin{tabular}{@{}lrrrr@{}}
+\toprule
+Dataset & Splits & Mean $D$ & Range of $D$ & Positive splits \\
+\midrule
+Cora & 10 & +4.23 & [+2.95, +5.72] & 10 \\
+CiteSeer & 10 & +7.12 & [+4.71, +9.50] & 10 \\
+PubMed & 10 & -0.79 & [-1.60, -0.28] & 0 \\
+Computers & 10 & -0.58 & [-1.05, -0.10] & 0 \\
+Photo & 10 & -0.70 & [-1.14, -0.22] & 0 \\
+Coauthor CS & 10 & +0.03 & [-0.13, +0.23] & 4 \\
+WikiCS & 10 & -0.50 & [-1.20, +0.69] & 2 \\
+arxiv-year & 5 & +3.20 & [+3.11, +3.41] & 5 \\
+\bottomrule
+\end{tabular}
+
+\end{table}
+
+The positive citation-graph differences under this probe therefore do not replicate the
+primary selected-probe result. Near-zero differences also change sign across splits on
+Coauthor CS and WikiCS. On E10's ten fixed splits, retaining the fixed-feature family chosen
+on split 0 and using the default probe, the Minesweeper Transformer's advantage remains
+positive in all ten splits, ranging from 0.28 to 0.67 ROC-AUC points. The Roman-empire
+Transformer remains 3.96--4.81 points below its reference. The tuned objective-selection
+analysis has no alternative-split evaluation; its positive results remain conditional on
+the original labeled-node sets.
+
+\paragraph{Reproduction.}
+\texttt{analyze\_attribution.py} reconstructs search-only selection and split sensitivity;
+\texttt{attribution\_controls.py} runs the scaling control;
+\texttt{replay\_tuned\_initialization.py} audits and replays initial states;
+\texttt{fixed\_family\_sensitivity.py} scores the expanded feature family; and
+\texttt{summarize\_attribution.py} generates their tables. New records are separate from the
+original results and include configuration, software and source/checkpoint provenance.
+\FloatBarrier
 
 \FloatBarrier
 \section{Variation across the grid and embedding geometry}

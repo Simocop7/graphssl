@@ -581,9 +581,9 @@ def fig_calibration_example(analysis: Path, out: Path) -> None:
     """Follow each endpoint through the intervention, with the probe held fixed."""
     table = pd.read_csv(analysis / "e7" / "cells.csv")
     cs = table[(table.dataset == "CoauthorCS") & (table.backbone == "gcn")]
-    fig, axes = plt.subplots(1, 2, figsize=(6.9, 2.7), sharey=True)
+    fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.7))
     for ax, probe, title in zip(
-        axes,
+        axes[:2],
         ["adam100", REFERENCE],
         ["100-step linear probe", "Regularized linear probe"],
         strict=True,
@@ -610,7 +610,7 @@ def fig_calibration_example(analysis: Path, out: Path) -> None:
                 xytext=(-4, offset),
                 textcoords="offset points",
                 ha="left",
-                fontsize=8.5,
+                fontsize=7.5,
                 color=col,
             )
             ax.annotate(
@@ -619,20 +619,47 @@ def fig_calibration_example(analysis: Path, out: Path) -> None:
                 xytext=(4, offset - 4 if key == "untrained" else offset),
                 textcoords="offset points",
                 ha="right",
-                fontsize=8.5,
+                fontsize=7.5,
                 color=col,
             )
         ax.set(
             xticks=[0, 1],
-            xticklabels=["Stored statistics", "Recomputed\non graph"],
+            xticklabels=["Stored", "Graph"],
             xlim=(-0.12, 1.12),
             ylim=(80.7, 94),
             yticks=[82, 86, 90, 94],
         )
-        ax.set_title(title, loc="left", fontsize=10, fontweight="bold")
+        ax.set_title(title, loc="left", fontsize=8, fontweight="bold")
         ax.grid(axis="x", visible=False)
     axes[0].set_ylabel("Test accuracy (%)")
-    fig.tight_layout(w_pad=2)
+    aggregate = pd.read_csv(analysis / "e7" / "rule3_inflation.csv")
+    aggregate = aggregate[aggregate.dataset.isin(["AmazonComputers", "AmazonPhoto", "CoauthorCS"])]
+    paired = aggregate.pivot(index=["dataset", "backbone"], columns="condition", values="inflation")
+    ax = axes[2]
+    for row in paired.itertuples():
+        ax.plot([0, 1], [row.running, row.graph], color=MUTED, lw=0.7, alpha=0.7, marker="o", ms=2)
+    values = paired[["running", "graph"]].mean().to_numpy()
+    ax.plot([0, 1], values, color=SERIES[0], lw=2.2, marker="D", ms=4.5)
+    for x, y in enumerate(values):
+        ax.annotate(
+            f"Mean {y:.1f}",
+            (x, y),
+            xytext=(-3 if x else 3, 7),
+            textcoords="offset points",
+            ha="right" if x else "left",
+            fontsize=8,
+            color=SERIES[0],
+        )
+    ax.axhline(0, color=MUTED, lw=0.7, ls=":")
+    ax.set(
+        xticks=[0, 1],
+        xticklabels=["Stored", "Graph"],
+        xlim=(-0.15, 1.15),
+        ylabel="Short minus regularized gain (points)",
+    )
+    ax.set_title("Nine dataset–backbone settings", fontsize=8, fontweight="bold", loc="left")
+    ax.grid(axis="x", visible=False)
+    fig.tight_layout(w_pad=1.6)
     save(fig, out / "fig_calibration_example")
 
 
@@ -769,13 +796,13 @@ def _point_label(x: float) -> str:
 
 def fig_stress_tests(analysis: Path, out: Path) -> None:
     """The propagation comparison under the three tests fixed in advance: joint tuning (E11),
-    fewer training labels (E9) and heterophilous graphs (E10), on one shared scale."""
+    fewer training labels (E9) and heterophily benchmarks (E10), plus retrospective selection."""
     lo_x, hi_x = -8.6, 9.6
     shared = pd.read_csv(analysis / "e6" / "reference.csv")
     shared = shared[shared.probe == "valsel"].set_index("dataset")
     tuned = pd.read_csv(analysis / "e11" / "cells.csv")
     tuned = tuned[tuned.rule].set_index("dataset")
-    per_objective = pd.read_csv(analysis / "e11" / "report.csv")
+    selected = pd.read_csv(analysis / "attribution" / "selected_pipeline.csv").set_index("dataset")
     budgets = pd.read_csv(analysis / "e9" / "cells.csv")
     budgets = budgets[
         (budgets.backbone == "gcn")
@@ -787,15 +814,15 @@ def fig_stress_tests(analysis: Path, out: Path) -> None:
     graphs = ["RomanEmpire", "AmazonRatings", "Minesweeper"]
     ks = sorted(budgets.k.unique())
     fig, axes = plt.subplots(
-        3, 1, figsize=(6.9, 6.2),
-        gridspec_kw={"height_ratios": [len(DATASETS), len(ks), len(graphs) + 0.8]},
+        3, 1, figsize=(6.9, 6.6),
+        gridspec_kw={"height_ratios": [len(DATASETS)+1, len(ks), len(graphs) + 0.8]},
     )  # fmt: skip
     titles = [
-        "Tune each objective jointly  ·  GCN, six graphs",
+        "From a shared recipe to a validation-selected method  ·  GCN",
         "Fit the probe on fewer labels  ·  GCN, seven graphs",
         "Change the fixed reference  ·  heterophily benchmarks",
     ]
-    headers = ["Tuned $D$", "Graphs ahead\n(rule needs 4)", "Reference"]
+    headers = ["Selected $D$", "Graphs ahead\n(rule needs 4)", "Reference"]
     for ax, title, header, n in zip(axes, titles, headers, [len(DATASETS), len(ks), len(graphs)],
                                     strict=True):  # fmt: skip
         ax.axvspan(1.0, hi_x, color=SERIES[0], alpha=0.07, lw=0, zorder=0)
@@ -814,27 +841,36 @@ def fig_stress_tests(analysis: Path, out: Path) -> None:
     axes[0].text(1.12, -0.42, "pretraining ahead by at least one point", fontsize=7,
                  color=SERIES[0], va="center")  # fmt: skip
 
-    # (a) Joint tuning: shared recipe -> tuned mean, and each tuned objective.
+    # (a) Original objective-average tuning and retrospective validation-selected pipeline.
     ax = axes[0]
     for y, dataset in enumerate(DATASETS):
         before, row = shared.at[dataset, "D"], tuned.loc[dataset]
-        dots = per_objective[per_objective.dataset == dataset].D
-        ax.plot(dots, np.full(len(dots), y + 0.27), "o", ms=2.6, color=SERIES[0], alpha=0.5,
-                mew=0)  # fmt: skip
+        chosen = selected.loc[dataset]
         ax.annotate("", xy=(row.D, y), xytext=(before, y),
                     arrowprops={"arrowstyle": "-|>", "color": MUTED, "lw": 1, "shrinkA": 3,
                                 "shrinkB": 4, "mutation_scale": 7})  # fmt: skip
         ax.plot(before, y, "D", ms=4.2, color=INK, mec="white", mew=0.5, zorder=3)
         ax.errorbar(row.D, y, xerr=[[row.D - row.lo], [row.hi - row.D]], fmt="D", ms=4.6,
                     color=SERIES[0], mec="white", mew=0.5, elinewidth=1.2, capsize=2, zorder=4)  # fmt: skip
-        right(
-            ax, y, _point_label(row.D), color=SERIES[0], fontweight="bold" if row.favors else None
+        ax.errorbar(
+            chosen.D,
+            y + 0.27,
+            xerr=[[chosen.D - chosen.lo], [chosen.hi - chosen.D]],
+            fmt="s",
+            ms=4.3,
+            color=SERIES[1],
+            mec="white",
+            mew=0.5,
+            elinewidth=1,
+            capsize=2,
+            zorder=5,
         )
+        right(ax, y + 0.14, _point_label(chosen.D), color=SERIES[1])
     ax.set_yticks(range(len(DATASETS)), [DATASET_NAMES[d] for d in DATASETS])
     ax.legend(
         [dot(INK, "D"), dot(SERIES[0], "D", 1.05),
-         plt.Line2D([], [], marker="o", ls="", ms=2.8, color=SERIES[0], alpha=0.5, mew=0)],
-        ["Shared recipe, mean of eight", "Tuned, mean of eight", "Tuned, one objective"],
+         dot(SERIES[1], "s", 1.05)],
+        ["Shared recipe, mean of eight", "Tuned, mean of eight", "Validation-selected objective"],
         loc="lower right", frameon=False, fontsize=7, handletextpad=0.3, borderaxespad=0.2,
     )  # fmt: skip
 

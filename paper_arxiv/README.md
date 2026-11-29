@@ -11,6 +11,10 @@ figures are the only figure assets used by the manuscript.
 - **Local:** `tectonic -k --keep-logs main.tex`, or `xelatex main; bibtex main; xelatex main; xelatex main`.
 
 The manuscript reports the completed label-budget, heterophily and joint-tuning follow-ups.
+The 29 November revision adds retrospective validation-only objective selection, audited
+initialization replay, a scalar-rescaling control and a common fixed-feature family. These
+analyses are explicitly separate from the original decision rules; their raw records and
+reproduction instructions are in `benchmarks/paper/attribution/` in the repository.
 The original TMLR preprint style is included unchanged. No training is needed to compile.
 The authors' names and affiliations are retained from the existing manuscript.
 

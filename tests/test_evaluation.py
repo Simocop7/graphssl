@@ -271,6 +271,40 @@ class TestGraphNormStatistics:
         assert all(torch.equal(before[k], after[k]) for k in before)
         assert torch.equal(z1, z2)
 
+    def test_recalibration_replaces_statistics_without_updating_parameters(self):
+        from graphssl.evaluation.visualization import _recompute_batchnorm_statistics
+
+        torch.manual_seed(7)
+        model = torch.nn.Sequential(
+            torch.nn.Linear(5, 8),
+            torch.nn.BatchNorm1d(8, momentum=0.01),
+            torch.nn.ReLU(),
+            torch.nn.Dropout(0.8),
+            torch.nn.Linear(8, 4),
+            torch.nn.BatchNorm1d(4, momentum=0.1),
+        )
+        data = torch.randn(127, 5) * 3 + 2
+        norms = [m for m in model.modules() if isinstance(m, torch.nn.BatchNorm1d)]
+        parameters = {n: p.detach().clone() for n, p in model.named_parameters()}
+        observed = {}
+
+        def capture(module, inputs):
+            assert module.training and module.momentum is None
+            assert not model[3].training
+            observed[module] = inputs[0].detach().clone()
+
+        hooks = [m.register_forward_pre_hook(capture) for m in norms]
+        _recompute_batchnorm_statistics(model, lambda: model(data))
+        for h in hooks:
+            h.remove()
+        for m, momentum in zip(norms, [0.01, 0.1], strict=True):
+            assert m.num_batches_tracked.item() == 1
+            assert torch.allclose(m.running_mean, observed[m].mean(0), atol=1e-6)
+            assert torch.allclose(m.running_var, observed[m].var(0, unbiased=True), atol=1e-6)
+            assert m.momentum == momentum
+        assert all(not m.training for m in model.modules())
+        assert all(torch.equal(parameters[n], p) for n, p in model.named_parameters())
+
     @pytest.mark.parametrize("encoder", ["gcn", "gin", "transformer"])
     def test_without_batchnorm_nothing_changes(self, encoder):
         data = _random_graph(n=120)
