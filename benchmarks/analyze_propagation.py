@@ -243,9 +243,60 @@ def main() -> None:
     (out / "verdict.txt").write_text(verdict + "\n")
     print(verdict)
     Path(args.table).write_text(_table(ref))
+    Path(args.table).with_name("tab_reference_accuracies.tex").write_text(_absolute_table(ref))
+    Path(args.table).with_name("tab_probe_sensitivity.tex").write_text(probe_sensitivity_table(ref))
     rule_table = Path(args.table).with_name("tab_e6_wikics.tex")
     rule_table.write_text(_rule_table(df, cells))
     print(f"wrote {out}/, {args.table} and {rule_table}")
+
+
+def probe_sensitivity_table(ref: pd.DataFrame) -> str:
+    rows = ref.set_index(["dataset", "probe"])
+    lines = [
+        r"\begin{tabular}{@{}lrrr@{\hspace{1.2em}}rr@{\hspace{1.2em}}rr@{}}",
+        r"\toprule",
+        r" & \multicolumn{3}{c}{$D$ (points)} & \multicolumn{2}{c}{$\hat A^2X$ (\%)} & \multicolumn{2}{c}{Pretrained (\%)} \\",
+        r"\cmidrule(lr){2-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}",
+        r"Dataset & Selected & Liblinear & Default & Liblinear & Default & Liblinear & Default \\",
+        r"\midrule",
+    ]
+    for ds in [*SIX, RULE_DATASET]:
+        group = rows.loc[ds]
+        values = [f"{group.at[probe, 'D']:+.1f}" for probe in ["valsel", "liblinear", "graphssl"]]
+        values.extend(
+            f"{group.at[probe, key]:.1f}"
+            for key in ["A2X", "gcn_mean"]
+            for probe in ["liblinear", "graphssl"]
+        )
+        lines.append(
+            " & ".join([NAMES.get(ds, ds), *[v.replace("-", "$-$") for v in values]]) + r" \\"
+        )
+    return "\n".join([*lines, r"\bottomrule", r"\end{tabular}", ""])
+
+
+def _absolute_table(ref: pd.DataFrame) -> str:
+    """Four representation scores, formatted once from the unrounded E6 analysis."""
+    rows = ref[ref.probe == "valsel"].set_index("dataset")
+    lines = [
+        r"\begin{tabular}{@{}lrrrrrrr@{}}",
+        r"\toprule",
+        r" & \multicolumn{2}{c}{Fixed features} & & \multicolumn{3}{c}{Pretrained GCN} & \\",
+        r"\cmidrule(lr){2-3}\cmidrule(lr){5-7}",
+        r"Dataset & Raw & $\hat A^2 X$ & Untrained GCN & Mean & Lowest & Highest & Above $\hat A^2 X$ \\",
+        r"\midrule",
+    ]
+    for dataset in [*SIX, RULE_DATASET]:
+        if dataset == RULE_DATASET:
+            lines.append(r"\midrule")
+        row = rows.loc[dataset]
+        values = [NAMES.get(dataset, dataset)]
+        values.extend(
+            f"{row[k]:.1f}"
+            for k in ["raw", "A2X", "untrained_gcn", "gcn_mean", "gcn_min", "gcn_max"]
+        )
+        values.append(f"{row.gcn_above_A2X} of {row.gcn_objectives}")
+        lines.append(" & ".join(values) + r" \\")
+    return "\n".join([*lines, r"\bottomrule", r"\end{tabular}", ""])
 
 
 def _input(df: pd.DataFrame, dataset: str, row: str, probe: str) -> float:

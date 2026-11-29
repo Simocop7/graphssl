@@ -16,8 +16,14 @@ fig_probe_scatter  average gain under the 100-step probe against the regularized
                  per dataset and backbone
 fig_rankings     rank of each objective under each backbone, per dataset
 fig_gcn_baselines  paired training gain and difference from fixed propagation
+fig_stress_tests  the propagation comparison under joint tuning (E11), label budgets (E9) and
+                 heterophily benchmarks (E10), with separate panel scales
 fig_probe_calibration  the change in probe discrepancy for each dataset and backbone
-fig_rank_transfer  exact split-half variation for the three architecture pairs
+fig_cora_references  the two Cora pipelines on one absolute accuracy scale
+fig_calibration_example  untrained and pretrained accuracy through the BatchNorm intervention
+fig_rank_transfer  Cora objective accuracies and all-seed rank agreement
+fig_rank_seed_control  split-half variation for the three architecture pairs
+tab_e10.tex, tab_e11.tex, tab_e11_configs.tex  heterophilous graphs and joint tuning (appendix)
 tab_arxiv_tasks.tex  subject and year gains before and after normalization recalibration
 tab_datasets.tex, tab_main_v2.tex, tab_probe_gains.tex, tab_e3.tex, tab_predict_v2.tex,
 tab_arxiv.tex    LaTeX tables for paper_tmlr/ (tab_arxiv only once its probe files exist)
@@ -49,6 +55,10 @@ DATASET_NAMES = {
     "CoauthorCS": "Coauthor CS",
     "ogbn-arxiv": "ogbn-arxiv",
     "arxiv-year": "arxiv-year",
+    "RomanEmpire": "Roman-empire",
+    "AmazonRatings": "Amazon-ratings",
+    "Minesweeper": "Minesweeper",
+    "WikiCS": "WikiCS",
 }
 SHORT = {"AmazonComputers": "Computers", "AmazonPhoto": "Photo", "CoauthorCS": "CS"}
 BACKBONES = ["gcn", "gin", "transformer"]
@@ -157,19 +167,19 @@ def objective_handle(m: str) -> plt.Line2D:
 def fig_teaser(analysis: Path, out: Path) -> None:
     """Raw features (dashed line), the propagated features A^2X (dotted line), untrained encoder
     (gray bar) and the objectives (dots, 95% interval) per dataset (panel) and backbone (x).
-    Models: regularized probe. Input-feature lines (E6, analysis/e6/reference.csv): the
-    regularized probe better on validation (ours or liblinear), since standardizing understates
-    sparse bag-of-words features."""
+    The default probe scores every row. An extra line shows validation-selected propagation."""
     cells = reference_cells(analysis)
     ref = pd.read_csv(analysis / "e6" / "reference.csv")
-    ref = ref[ref.probe == "valsel"].set_index("dataset")
+    selected = ref[ref.probe == "valsel"].set_index("dataset")
+    default = ref[ref.probe == REFERENCE].set_index("dataset")
     fig, axes = plt.subplots(2, 3, figsize=(6.8, 4.3))
     methods = objectives(cells)
     offsets = np.linspace(-0.27, 0.27, len(methods))
     for ax, d in zip(axes.flat, DATASETS, strict=True):
         g = cells[cells.dataset == d].set_index(["backbone", "method"])
-        ax.axhline(ref.loc[d, "raw"], color=INK_2, lw=1.0, ls=(0, (4, 2)), zorder=1)
-        ax.axhline(ref.loc[d, "A2X"], color=INK, lw=1.2, ls=(0, (1, 1.5)), zorder=1)
+        ax.axhline(default.loc[d, "raw"], color=INK_2, lw=1.0, ls=(0, (4, 2)), zorder=1)
+        ax.axhline(default.loc[d, "A2X"], color=INK, lw=1.2, ls=(0, (1, 1.5)), zorder=1)
+        ax.axhline(selected.loc[d, "A2X"], color=SERIES[0], lw=1, ls="-.", zorder=1)
         for x, b in enumerate(BACKBONES):
             u = g.loc[(b, "untrained"), "acc"]
             ax.plot([x - 0.36, x + 0.36], [u, u], color=MUTED, lw=3.2, solid_capstyle="round",
@@ -193,10 +203,12 @@ def fig_teaser(analysis: Path, out: Path) -> None:
     handles += [plt.Line2D([], [], color=MUTED, lw=3.2),
                 plt.Line2D([], [], color=INK_2, lw=1.0, ls=(0, (4, 2))),
                 plt.Line2D([], [], color=INK, lw=1.2, ls=(0, (1, 1.5)))]  # fmt: skip
+    handles.append(plt.Line2D([], [], color=SERIES[0], lw=1, ls="-."))
     labels = [NAMES[m] for m in methods] + [
         "Untrained encoder",
-        "Raw features",
-        "Propagated features Â²X",
+        "Raw, default probe",
+        "Â²X, default probe",
+        "Â²X, validation choice",
     ]
     legend_below(fig, handles, labels, ncol=6)
     fig.tight_layout(rect=(0, 0.09, 1, 1))
@@ -524,32 +536,128 @@ def fig_rankings(analysis: Path, out: Path) -> None:
     save(fig, out / "fig_rankings")
 
 
+def fig_cora_references(analysis: Path, out: Path) -> None:
+    """Put each step of the opening example on the same accuracy scale."""
+    refs = pd.read_csv(analysis / "e6" / "reference.csv")
+    row = refs[(refs.dataset == "Cora") & (refs.probe == "valsel")].iloc[0]
+    fig, ax = plt.subplots(figsize=(6.9, 1.75))
+    for y, start, end, left, right, col in [
+        (1, row.raw, row.A2X, "Words alone", "After two rounds of propagation", INK),
+        (0, row.untrained_gcn, row.gcn_mean, "At initialization", "After pretraining", SERIES[0]),
+    ]:
+        ax.plot([start, end], [y, y], color=col, lw=1.8)
+        ax.plot(start, y, "o", mfc="white", mec=col, ms=6)
+        ax.plot(end, y, "s", color=col, ms=5.5)
+        for x, name, align in [
+            (start, left, "left" if y else "right"),
+            (end, right, "right" if y else "center"),
+        ]:
+            ax.annotate(
+                f"{name}  {x:.1f}%",
+                (x, y),
+                xytext=(0, 7),
+                textcoords="offset points",
+                ha=align,
+                fontsize=8.5,
+                color=col,
+            )
+    ax.vlines(row.A2X, -0.32, 0.95, colors=MUTED, linestyles=":", lw=0.9)
+    ax.set(
+        xlim=(58, 85),
+        ylim=(-0.36, 1.47),
+        xticks=[60, 65, 70, 75, 80, 85],
+        yticks=[1, 0],
+        yticklabels=["Fixed features", "GCN encoder"],
+        xlabel="Cora topic classification · test accuracy (%)",
+    )
+    ax.grid(axis="y", visible=False)
+    ax.tick_params(axis="y", length=0, pad=8)
+    ax.spines["left"].set_visible(False)
+    fig.tight_layout()
+    save(fig, out / "fig_cora_references")
+
+
+def fig_calibration_example(analysis: Path, out: Path) -> None:
+    """Follow each endpoint through the intervention, with the probe held fixed."""
+    table = pd.read_csv(analysis / "e7" / "cells.csv")
+    cs = table[(table.dataset == "CoauthorCS") & (table.backbone == "gcn")]
+    fig, axes = plt.subplots(1, 2, figsize=(6.9, 2.7), sharey=True)
+    for ax, probe, title in zip(
+        axes,
+        ["adam100", REFERENCE],
+        ["100-step linear probe", "Regularized linear probe"],
+        strict=True,
+    ):
+        rows = cs[cs.probe == probe].set_index("condition").loc[["running", "graph"]]
+        for key, name, col, shape in [
+            ("objectives", "Pretrained", SERIES[0], "s"),
+            ("untrained", "Untrained", INK, "o"),
+        ]:
+            values = rows[key].to_numpy()
+            ax.plot(
+                [0, 1],
+                values,
+                marker=shape,
+                ms=5,
+                lw=1.8,
+                color=col,
+                mfc="white" if key == "untrained" else col,
+            )
+            offset = 6 if key == "objectives" else -11
+            ax.annotate(
+                f"{name}  {values[0]:.1f}",
+                (0, values[0]),
+                xytext=(-4, offset),
+                textcoords="offset points",
+                ha="left",
+                fontsize=8.5,
+                color=col,
+            )
+            ax.annotate(
+                f"{values[1]:.1f}",
+                (1, values[1]),
+                xytext=(4, offset - 4 if key == "untrained" else offset),
+                textcoords="offset points",
+                ha="right",
+                fontsize=8.5,
+                color=col,
+            )
+        ax.set(
+            xticks=[0, 1],
+            xticklabels=["Stored statistics", "Recomputed\non graph"],
+            xlim=(-0.12, 1.12),
+            ylim=(80.7, 94),
+            yticks=[82, 86, 90, 94],
+        )
+        ax.set_title(title, loc="left", fontsize=10, fontweight="bold")
+        ax.grid(axis="x", visible=False)
+    axes[0].set_ylabel("Test accuracy (%)")
+    fig.tight_layout(w_pad=2)
+    save(fig, out / "fig_calibration_example")
+
+
 def fig_gcn_baselines(analysis: Path, out: Path) -> None:
     """Two estimates for the same eight trained GCNs under the E6 probe-selection rule."""
-    datasets = [*DATASETS, "WikiCS", "ogbn-arxiv", "arxiv-year"]
+    datasets = [*DATASETS, "WikiCS"]
     ref = pd.read_csv(analysis / "e6" / "reference.csv")
     rows = ref[ref.probe == "valsel"].set_index("dataset").loc[datasets]
-    labels = [DATASET_NAMES[d] for d in DATASETS] + [
-        "WikiCS (prespecified)",
-        "ogbn-arxiv · subject",
-        "ogbn-arxiv · year",
-    ]
-    y = np.array([0, 1, 2, 3, 4, 5, 6.55, 8.1, 9.1])
-    fig, axes = plt.subplots(1, 2, sharex=True, sharey=True, figsize=(7.05, 3.45))
+    labels = [DATASET_NAMES[d] for d in DATASETS] + ["WikiCS (follow-up)"]
+    y = np.array([0, 1, 2, 3, 4, 5, 6.55])
+    fig, axes = plt.subplots(1, 2, sharey=True, figsize=(7.05, 3.3))
     panels = [
-        ("gain", "Relative to the untrained GCN", SERIES[0], "o"),
-        ("D", "Relative to propagated features", INK, "D"),
+        ("gain", "Compared with initialization", SERIES[0], "o"),
+        ("D", "Compared with fixed propagation", INK, "D"),
     ]
     for ax, (key, title, col, shape) in zip(axes, panels, strict=True):
         values = rows[key]
         interval = "D_block" if key == "D" else key
         low, high = rows[f"{interval}_lo"], rows[f"{interval}_hi"]
         ax.axvline(0, color=MUTED, lw=1)
-        for split in (5.8, 7.3):
-            ax.axhline(split, color=GRID, lw=0.7)
+        ax.axhline(5.8, color=GRID, lw=0.7)
+        offset = 0.13 if key == "D" else 0
         ax.errorbar(
             values,
-            y,
+            y - offset,
             xerr=[values - low, high - values],
             fmt=shape,
             ms=4.4,
@@ -557,35 +665,258 @@ def fig_gcn_baselines(analysis: Path, out: Path) -> None:
             elinewidth=1.3,
             capsize=2.4,
         )
-        for yy, val, end in zip(y, values, high, strict=True):
-            ax.annotate(
-                f"{val:+.1f}".replace("-", "−"),
-                (end, yy),
-                xytext=(5, 0),
-                textcoords="offset points",
-                va="center",
-                fontsize=8,
-                bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.3},
+        if key == "D":
+            other = ref[ref.probe == REFERENCE].set_index("dataset").loc[datasets]
+            ax.errorbar(
+                other.D,
+                y + offset,
+                xerr=[other.D - other.D_block_lo, other.D_block_hi - other.D],
+                fmt="o",
+                mfc="white",
+                mec=SERIES[0],
+                color=SERIES[0],
+                ms=5,
+                capsize=2,
             )
-        ax.set(title=title, xlim=(-7, 11), xticks=[-6, -3, 0, 3, 6, 9])
+            # Label the two estimates on the graph with the largest probe reversal.
+            yy = y[datasets.index("CiteSeer")]
+            for value, y_pos, dx, align in [
+                (rows.at["CiteSeer", "D"], yy - offset, 7, "left"),
+                (other.at["CiteSeer", "D"], yy + offset, -7, "right"),
+            ]:
+                ax.annotate(
+                    f"{value:+.1f}".replace("-", "−"),
+                    (value, y_pos),
+                    xytext=(dx, 0),
+                    textcoords="offset points",
+                    ha=align,
+                    va="center",
+                    fontsize=8,
+                )
+            ax.set(xlim=(-7, 21), xticks=[-5, 0, 5, 10, 15, 20])
+        else:
+            ax.set(xlim=(-0.5, 9.5), xticks=[0, 2, 4, 6, 8])
+        ax.set_title(title, fontweight="bold", fontsize=9)
         ax.grid(axis="y", visible=False)
         ax.tick_params(axis="y", length=0)
         ax.spines["left"].set_visible(False)
     axes[0].set_yticks(y, labels)
     axes[0].set_ylim(y[-1] + 0.65, -0.65)
-    fig.supxlabel("Mean pretrained GCN accuracy minus reference (percentage points)", fontsize=9)
-    fig.tight_layout()
+    axes[0].set_xlabel("Pretrained minus untrained (points)")
+    axes[1].set_xlabel("Pretrained minus propagated (points)")
+    handles = [
+        dot(SERIES[0]),
+        dot(INK, "D"),
+        plt.Line2D([], [], ls="", marker="o", mfc="white", mec=SERIES[0], ms=5),
+    ]
+    legend_below(
+        fig,
+        handles,
+        ["G, validation-selected", "D, validation-selected", "D, standardized probe alone"],
+        3,
+    )
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
     save(fig, out / "fig_gcn_baselines")
+
+
+def fig_calibration_short(analysis: Path, out: Path) -> None:
+    """A legible single-column version of the fixed-weight intervention."""
+    cells = pd.read_csv(analysis / "e7" / "cells.csv")
+    rows = cells[
+        (cells.dataset == "CoauthorCS") & (cells.backbone == "gcn") & (cells.probe == "adam100")
+    ].set_index("condition")
+    fig, ax = plt.subplots(figsize=(3.25, 1.65), layout="constrained")
+    for column, label, col, marker, dy in [
+        ("objectives", "Pretrained", SERIES[0], "s", 5),
+        ("untrained", "Untrained", INK, "o", -11),
+    ]:
+        values = rows.loc[["running", "graph"], column].to_numpy()
+        ax.plot(
+            [0, 1],
+            values,
+            marker=marker,
+            color=col,
+            lw=1.6,
+            ms=4,
+            mfc="white" if column == "untrained" else col,
+        )
+        for x, value in enumerate(values):
+            ax.annotate(
+                f"{label + ' ' if x == 0 else ''}{value:.1f}",
+                (x, value),
+                xytext=(0, dy),
+                textcoords="offset points",
+                ha="left" if x == 0 else "right",
+                fontsize=7,
+                color=col,
+            )
+    ax.set(
+        xticks=[0, 1],
+        xticklabels=["Stored statistics", "Recomputed on graph"],
+        yticks=[80, 85, 90, 95],
+        ylim=(80, 95),
+        xlim=(-0.08, 1.08),
+        ylabel="Test accuracy (%)",
+    )
+    ax.grid(axis="x", visible=False)
+    save(fig, out / "fig_calibration_short")
+
+
+def _point_label(x: float) -> str:
+    """+1.3 / −0.5 with a typographic minus; 0.0 when it rounds to zero."""
+    return "0.0" if abs(x) < 0.05 else f"{x:+.1f}".replace("-", "\u2212")
+
+
+def fig_stress_tests(analysis: Path, out: Path) -> None:
+    """The propagation comparison under the three tests fixed in advance: joint tuning (E11),
+    fewer training labels (E9) and heterophilous graphs (E10), on one shared scale."""
+    lo_x, hi_x = -8.6, 9.6
+    shared = pd.read_csv(analysis / "e6" / "reference.csv")
+    shared = shared[shared.probe == "valsel"].set_index("dataset")
+    tuned = pd.read_csv(analysis / "e11" / "cells.csv")
+    tuned = tuned[tuned.rule].set_index("dataset")
+    per_objective = pd.read_csv(analysis / "e11" / "report.csv")
+    budgets = pd.read_csv(analysis / "e9" / "cells.csv")
+    budgets = budgets[
+        (budgets.backbone == "gcn")
+        & (budgets.reference == "propagated A^2X")
+        & (budgets.val == "standard")
+    ]
+    hetero = pd.read_csv(analysis / "e10" / "cells.csv")
+    hetero = hetero[hetero.is_r_star]
+    graphs = ["RomanEmpire", "AmazonRatings", "Minesweeper"]
+    ks = sorted(budgets.k.unique())
+    fig, axes = plt.subplots(
+        3, 1, figsize=(6.9, 6.2),
+        gridspec_kw={"height_ratios": [len(DATASETS), len(ks), len(graphs) + 0.8]},
+    )  # fmt: skip
+    titles = [
+        "Tune each objective jointly  ·  GCN, six graphs",
+        "Fit the probe on fewer labels  ·  GCN, seven graphs",
+        "Change the fixed reference  ·  heterophily benchmarks",
+    ]
+    headers = ["Tuned $D$", "Graphs ahead\n(rule needs 4)", "Reference"]
+    for ax, title, header, n in zip(axes, titles, headers, [len(DATASETS), len(ks), len(graphs)],
+                                    strict=True):  # fmt: skip
+        ax.axvspan(1.0, hi_x, color=SERIES[0], alpha=0.07, lw=0, zorder=0)
+        ax.axvline(0, color=MUTED, lw=1, zorder=1)
+        ax.set_ylim(n - 0.45, -0.75)
+        ax.grid(axis="y", visible=False)
+        ax.tick_params(axis="y", length=0, pad=6)
+        ax.spines["left"].set_visible(False)
+        ax.set_title(title, loc="left", fontsize=9, fontweight="bold", pad=4)
+        ax.set(xlim=(lo_x, hi_x), xticks=[-8, -4, 0, 4, 8])
+        ax.text(1.015, -0.75, header, transform=ax.get_yaxis_transform(), ha="left", va="bottom",
+                fontsize=7, color=INK_2)  # fmt: skip
+    right = lambda ax, y, text, **kw: ax.text(  # noqa: E731
+        1.015, y, text, transform=ax.get_yaxis_transform(), ha="left", va="center", fontsize=8, **kw
+    )
+    axes[0].text(1.12, -0.42, "pretraining ahead by at least one point", fontsize=7,
+                 color=SERIES[0], va="center")  # fmt: skip
+
+    # (a) Joint tuning: shared recipe -> tuned mean, and each tuned objective.
+    ax = axes[0]
+    for y, dataset in enumerate(DATASETS):
+        before, row = shared.at[dataset, "D"], tuned.loc[dataset]
+        dots = per_objective[per_objective.dataset == dataset].D
+        ax.plot(dots, np.full(len(dots), y + 0.27), "o", ms=2.6, color=SERIES[0], alpha=0.5,
+                mew=0)  # fmt: skip
+        ax.annotate("", xy=(row.D, y), xytext=(before, y),
+                    arrowprops={"arrowstyle": "-|>", "color": MUTED, "lw": 1, "shrinkA": 3,
+                                "shrinkB": 4, "mutation_scale": 7})  # fmt: skip
+        ax.plot(before, y, "D", ms=4.2, color=INK, mec="white", mew=0.5, zorder=3)
+        ax.errorbar(row.D, y, xerr=[[row.D - row.lo], [row.hi - row.D]], fmt="D", ms=4.6,
+                    color=SERIES[0], mec="white", mew=0.5, elinewidth=1.2, capsize=2, zorder=4)  # fmt: skip
+        right(
+            ax, y, _point_label(row.D), color=SERIES[0], fontweight="bold" if row.favors else None
+        )
+    ax.set_yticks(range(len(DATASETS)), [DATASET_NAMES[d] for d in DATASETS])
+    ax.legend(
+        [dot(INK, "D"), dot(SERIES[0], "D", 1.05),
+         plt.Line2D([], [], marker="o", ls="", ms=2.8, color=SERIES[0], alpha=0.5, mew=0)],
+        ["Shared recipe, mean of eight", "Tuned, mean of eight", "Tuned, one objective"],
+        loc="lower right", frameon=False, fontsize=7, handletextpad=0.3, borderaxespad=0.2,
+    )  # fmt: skip
+
+    # (b) Label budgets: one dot per graph; filled where the cell meets the margin.
+    ax = axes[1]
+    for y, k in enumerate(ks):
+        cells = budgets[budgets.k == k]
+        miss, hit = cells[~cells.favors], cells[cells.favors]
+        ax.plot(miss.D, np.full(len(miss), y), "o", ms=4.2, mfc="white", mec=MUTED, mew=1)
+        ax.plot(hit.D, np.full(len(hit), y), "o", ms=4.6, color=SERIES[0], mec="white", mew=0.5)
+        for row in hit.itertuples():
+            ax.annotate(SHORT.get(row.dataset, row.dataset), (row.D, y), xytext=(0, 5.5),
+                        textcoords="offset points", ha="center", fontsize=7, color=SERIES[0])  # fmt: skip
+        right(ax, y, f"{len(hit)} of {len(cells)}", color=INK)
+    ax.set_yticks(range(len(ks)), [f"{k} label{'s' if k > 1 else ''}" for k in ks])
+    ax.legend(
+        [plt.Line2D([], [], marker="o", ls="", ms=4.2, mfc="white", mec=MUTED, mew=1),
+         dot(SERIES[0], "o", 1.0)],
+        ["One graph", "Ahead by $\\geq$1 point, interval above 0"],
+        loc="center right", bbox_to_anchor=(1, 0.45), frameon=False, fontsize=7,
+        handletextpad=0.3, borderaxespad=0.2,
+    )  # fmt: skip
+
+    # (c) Heterophilous graphs: each backbone's average objective minus the best fixed filter.
+    ax = axes[2]
+    styles = {
+        "gcn": {"marker": "s", "color": SERIES[0], "ms": 4.4},
+        "gin": {"marker": "o", "mfc": "white", "mec": INK, "color": INK, "ms": 4.6, "mew": 1},
+        "transformer": {"marker": "^", "mfc": "white", "mec": INK_2, "color": INK_2, "ms": 5,
+                        "mew": 1},
+    }  # fmt: skip
+    offsets = {"gcn": -0.3, "gin": 0.0, "transformer": 0.3}
+    for y, dataset in enumerate(graphs):
+        rows = hetero[hetero.dataset == dataset].set_index("backbone")
+        for backbone, style in styles.items():
+            value, yy = rows.at[backbone, "D"], y + offsets[backbone]
+            row = rows.loc[backbone]
+            ax.errorbar(
+                value,
+                yy,
+                xerr=[[value - row.lo], [row.hi - value]],
+                fmt=style["marker"],
+                capsize=2,
+                elinewidth=1,
+                **{k: v for k, v in style.items() if k != "marker"},
+            )
+        star = rows.r_star.iloc[0] if "r_star" in rows else rows.reference.iloc[0]
+        right(ax, y, r"$\hat A^2X$" if star == "propagated A^2X" else r"$[X,\hat AX,\hat A^2X]$",
+              color=INK)  # fmt: skip
+    metric = {"Minesweeper": "Minesweeper (AUC)", "RomanEmpire": "Roman-empire",
+              "AmazonRatings": "Amazon-ratings"}  # fmt: skip
+    ax.set_yticks(range(len(graphs)), [metric[g] for g in graphs])
+    ax.legend(
+        [plt.Line2D([], [], ls="", **{k: v for k, v in st.items() if k != "ms"}, ms=4.6)
+         for st in styles.values()],
+        ["GCN", "GIN", "Transformer"],
+        loc="upper center", bbox_to_anchor=(0.58, 1.04), frameon=False, fontsize=7, ncol=3, handletextpad=0.2,
+        columnspacing=0.9, borderaxespad=0.2,
+    )  # fmt: skip
+    ax.set(xlim=(-32, 2), xticks=[-30, -20, -10, 0])
+    for panel in axes:
+        panel.set_xlabel("Pretrained minus fixed-feature reference (points)", fontsize=8)
+    ax.annotate(
+        "+0.44 [0.40, 0.47]",
+        (0.436, 2.3),
+        xytext=(-8, -13),
+        textcoords="offset points",
+        ha="right",
+        fontsize=7,
+    )
+    fig.tight_layout(h_pad=1.1)
+    save(fig, out / "fig_stress_tests")
 
 
 def fig_probe_calibration(analysis: Path, out: Path) -> None:
     """Paired E7 conditions for every cell entering the prespecified probe comparison."""
     scores = pd.read_csv(analysis / "e7" / "rule3_inflation.csv")
     cells = scores.pivot(index=["dataset", "backbone"], columns="condition", values="inflation")
-    fig, axes = plt.subplots(1, 2, sharex=True, figsize=(7.05, 3.8))
+    fig, axes = plt.subplots(1, 2, figsize=(7.05, 3.8), layout="constrained")
     y = np.array([0, 1, 2, 3.7, 4.7, 5.7, 7.4, 8.4, 9.4])
     groups = [
-        (DATASETS[:3], "20 training labels per class"),
+        (DATASETS[:3], "60–140 training labels"),
         (DATASETS[3:], "765–1,833 training labels"),
     ]
     handles = []
@@ -597,7 +928,9 @@ def fig_probe_calibration(analysis: Path, out: Path) -> None:
         (before,) = ax.plot(
             rows.running, y, "o", mfc="white", mec=INK, ms=6, label="Stored statistics"
         )
-        (after,) = ax.plot(rows.graph, y, "D", color=SERIES[0], ms=3.8, label="Graph statistics")
+        (after,) = ax.plot(
+            rows.graph, y, "D", color=SERIES[0], ms=3.8, label="Recomputed from the graph"
+        )
         handles = [before, after]
         labels = [
             f"{DATASET_NAMES[d]} · {BACKBONE_NAMES[b]}" if b == "gcn" else BACKBONE_NAMES[b]
@@ -609,7 +942,7 @@ def fig_probe_calibration(analysis: Path, out: Path) -> None:
         ax.set(xlim=(-9, 25), xticks=[-5, 0, 5, 10, 15, 20], ylim=(10.1, -0.8))
         ax.set_title(title, fontsize=9, fontweight="bold", pad=17)
         if datasets == DATASETS[:3]:
-            summary = f"Smaller gain with short probe   {(rows.running < 0).sum()}/9 → {(rows.graph < 0).sum()}/9"
+            summary = f"Cells with smaller short-probe gain: {(rows.running < 0).sum()}/9 → {(rows.graph < 0).sum()}/9"
         else:
             summary = (
                 f"Mean excess gain   {rows.running.mean():+.1f} → {rows.graph.mean():+.1f} points"
@@ -626,13 +959,15 @@ def fig_probe_calibration(analysis: Path, out: Path) -> None:
         ax.grid(axis="y", visible=False)
         ax.tick_params(axis="y", length=0)
         ax.spines["left"].set_visible(False)
-    fig.supxlabel(
-        "Gain under the 100-step probe minus gain under the regularized probe (points)",
-        fontsize=9,
-        y=0.09,
+    fig.legend(
+        handles,
+        [line.get_label() for line in handles],
+        loc="outside lower center",
+        title="Short-probe gain minus regularized-probe gain (percentage points)",
+        title_fontsize=9,
+        frameon=False,
+        ncol=2,
     )
-    legend_below(fig, handles, [line.get_label() for line in handles], ncol=2)
-    fig.tight_layout(rect=(0, 0.10, 1, 1))
     save(fig, out / "fig_probe_calibration")
 
 
@@ -646,7 +981,90 @@ def fig_rank_transfer(analysis: Path, out: Path) -> None:
         ("gcn vs transformer", "GCN and Transformer"),
         ("gin vs transformer", "GIN and Transformer"),
     ]
-    fig, axes = plt.subplots(1, 3, figsize=(7.05, 2.8), sharex=True, sharey=True)
+    fig, (example, overview) = plt.subplots(
+        1, 2, figsize=(7.05, 3.1), gridspec_kw={"width_ratios": [1.15, 1]}
+    )
+    cora = reference_cells(analysis)
+    cora = cora[(cora.dataset == "Cora") & cora.method.isin(SSL_ONLY)]
+    scores = cora.pivot(index="method", columns="backbone", values="acc").sort_values(
+        "gcn", ascending=False
+    )
+    y = np.arange(len(scores))
+    example.hlines(y, scores.gin, scores.gcn, color=MUTED, lw=1)
+    example.plot(scores.gin, y, "o", mfc="white", mec=INK, ms=5, label="GIN")
+    example.plot(scores.gcn, y, "s", color=SERIES[0], ms=4, label="GCN")
+    example.set(
+        yticks=y,
+        yticklabels=[method_name(m) for m in scores.index],
+        xlabel="Cora test accuracy (%)",
+        ylim=(len(y) - 0.5, -0.65),
+        xlim=(60, 85),
+        xticks=[60, 65, 70, 75, 80, 85],
+    )
+    example.grid(axis="y", visible=False)
+    example.set_title("Change the encoder", fontsize=10, fontweight="bold", loc="left", pad=20)
+    example.legend(loc="lower left", bbox_to_anchor=(0, 1), ncol=2, frameon=False, borderaxespad=0)
+    rankings = pd.read_csv(analysis / "kendall_tau.csv")
+    rankings = rankings[rankings.dataset.isin(DATASETS)]
+    groups = [
+        (
+            "Linear probe",
+            rankings.comparison.isin(
+                [f"{p} vs {REFERENCE}" for p in ("adam100", "adam5000", "liblinear")]
+            ),
+        ),
+        ("Cosine kNN", rankings.comparison == f"knn vs {REFERENCE}"),
+        ("Backbone", rankings.within == REFERENCE),
+    ]
+    for y_pos, (_, mask) in enumerate(groups):
+        values = rankings.loc[mask, "tau"].to_numpy()
+        # Marker area gives the number of comparisons at each agreement value.
+        for value, count in zip(*np.unique(values.round(4), return_counts=True), strict=True):
+            overview.scatter(value, y_pos, s=6 * count, color=SERIES[0], alpha=0.55)
+        median = np.median(values)
+        overview.plot(median, y_pos, "D", ms=4.8, mec="white", mew=0.65, color=INK)
+        overview.annotate(
+            f"{median:.2f}",
+            (median, y_pos),
+            xytext=(0, 8),
+            textcoords="offset points",
+            ha="center",
+            fontsize=8,
+        )
+    overview.set(
+        yticks=range(3),
+        yticklabels=[f"{name}\n(n = {mask.sum()})" for name, mask in groups],
+        xlim=(-0.02, 1.04),
+        xticks=[0, 0.5, 1],
+        ylim=(2.55, -0.55),
+    )
+    overview.set_title(
+        "Agreement across six graphs", fontsize=10, fontweight="bold", loc="left", pad=20
+    )
+    overview.set_xlabel("Rank agreement (1 = identical)")
+    counts = [1, 5, 10]
+    handles = [dot(INK, "D")] + [
+        overview.scatter([], [], s=6 * n, color=SERIES[0], alpha=0.55) for n in counts
+    ]
+    overview.legend(
+        handles,
+        ["Median", "1", "5", "10"],
+        loc="lower right",
+        bbox_to_anchor=(1, 1.0),
+        ncol=4,
+        frameon=False,
+        fontsize=7,
+        columnspacing=0.7,
+        handletextpad=0.2,
+        borderaxespad=0,
+    )
+    overview.grid(axis="y", visible=False)
+    overview.tick_params(axis="y", length=0)
+    overview.spines["left"].set_visible(False)
+    fig.tight_layout(w_pad=1.5)
+    save(fig, out / "fig_rank_transfer")
+    fig, axes = plt.subplots(1, 3, figsize=(7.05, 2.6))
+
     y = np.arange(len(DATASETS))
     for ax, (pair, title) in zip(axes, pairs, strict=True):
         rows = across.loc[pair].loc[DATASETS]
@@ -658,6 +1076,8 @@ def fig_rank_transfer(analysis: Path, out: Path) -> None:
         ax.tick_params(axis="y", length=0)
         ax.spines["left"].set_visible(False)
     axes[0].set_yticks(y, [DATASET_NAMES[d] for d in DATASETS])
+    for ax in axes[1:]:
+        ax.set_yticks(y, [])
     handles = [
         plt.Line2D([], [], marker="o", ms=4, color=SERIES[0]),
         plt.Line2D([], [], marker="|", ls="", ms=10, mew=1.6, color=INK),
@@ -668,9 +1088,9 @@ def fig_rank_transfer(analysis: Path, out: Path) -> None:
         ["Across backbones (mean and 5th–95th percentiles)", "Lowest within-backbone mean"],
         ncol=2,
     )
-    fig.supxlabel("Kendall’s τ between rankings on disjoint sets of five seeds", fontsize=9, y=0.11)
-    fig.tight_layout(rect=(0, 0.12, 1, 1))
-    save(fig, out / "fig_rank_transfer")
+    fig.supxlabel("Kendall’s τ between rankings on disjoint sets of five seeds", fontsize=9, y=0.14)
+    fig.subplots_adjust(left=0.18, right=0.98, bottom=0.3, top=0.88, wspace=0.2)
+    save(fig, out / "fig_rank_seed_control")
 
 
 SHARE_DESIGNS = [
@@ -1009,6 +1429,174 @@ def tab_arxiv_tasks(analysis: Path, out: Path) -> None:
     write_table(out, "tab_arxiv_tasks.tex", lines)
 
 
+def tab_selected_endpoints(analysis: Path, out: Path) -> None:
+    """Rescore the E5 selected GCN steps whose weights were retained in the long run."""
+    stops = pd.read_csv(analysis / "e5" / "e5.csv")
+    selected = stops[(stops.backbone == "gcn") & (stops.stop_step == 3000)]
+    lines = [
+        r"\begin{tabular}{@{}llrrrr@{}}",
+        r"\toprule",
+        r"Dataset & Objective & Seeds & Default & Liblinear & Selected \\",
+        r"\midrule",
+    ]
+    for ds, group in selected.groupby("dataset"):
+        path = sorted(
+            (analysis.parent / "e5" / "probes_selected_endpoint" / ds).glob("probes__*.json")
+        )[-1]
+        rows = json.loads(path.read_text())["rows"]
+        for row in group.itertuples():
+            values = []
+            for seed in range(row.seeds):
+                protocol = next(
+                    r["protocols"] for r in rows if r["name"] == f"gcn/{row.method}_seed{seed}"
+                )
+                fits = [protocol[p]["fits"][0] for p in [REFERENCE, "liblinear"]]
+                best = max(fits, key=lambda fit: fit["val_acc"])
+                values.append([fit["test_acc"] for fit in [*fits, best]])
+            scores = np.mean(values, axis=0) * 100
+            fields = [
+                DATASET_NAMES[ds],
+                NAMES[row.method],
+                str(row.seeds),
+                *[number(x) for x in scores],
+            ]
+            lines.append(" & ".join(fields) + r" \\")
+    write_table(out, "tab_selected_endpoints.tex", [*lines, r"\bottomrule", r"\end{tabular}"])
+
+
+def tab_label_budgets(analysis: Path, out: Path) -> None:
+    rows = pd.read_csv(analysis / "e9" / "cells.csv")
+    rows = rows[(rows.backbone == "gcn") & (rows.reference == "propagated A^2X")]
+    primary = rows[rows.val == "standard"].set_index(["dataset", "k"])
+    budgets = sorted(rows.k.unique())
+    lines = [
+        r"\begin{tabular}{@{}lrrrrr@{}}",
+        r"\toprule",
+        "Training labels per class & " + " & ".join(map(str, budgets)) + r" \\",
+        r"\midrule",
+    ]
+    for dataset in [*DATASETS, "WikiCS"]:
+        fields = [DATASET_NAMES.get(dataset, dataset)]
+        for k in budgets:
+            row = primary.loc[(dataset, k)]
+            value = signed(row.D)
+            fields.append(r"\textbf{" + value + "}" if row.favors else value)
+        lines.append(" & ".join(fields) + r" \\")
+    lines.append(r"\midrule")
+    for mode, label in [
+        ("standard", "Graphs meeting rule"),
+        ("small", "With small validation set"),
+    ]:
+        counts = rows[rows.val == mode].groupby("k").favors.sum().loc[budgets]
+        lines.append(" & ".join([label, *map(str, counts)]) + r" \\")
+    write_table(out, "tab_label_budgets.tex", [*lines, r"\bottomrule", r"\end{tabular}"])
+
+
+HETERO = ["RomanEmpire", "AmazonRatings", "Minesweeper"]
+HETERO_NAMES = {"RomanEmpire": "Roman-empire", "AmazonRatings": "Amazon-ratings",
+                "Minesweeper": "Minesweeper"}  # fmt: skip
+INPUT_ROWS = [
+    ("raw features", "$X$"),
+    ("propagated A^1X", r"$\hat AX$"),
+    ("propagated A^2X", r"$\hat A^2X$"),
+    ("concat X..A^2X", r"$[X,\hat AX,\hat A^2X]$"),
+]
+
+
+def tab_e10(analysis: Path, out: Path) -> None:
+    """E10: the input rows, and per backbone the untrained and trained encoders (analysis/e10)."""
+    inputs = pd.read_csv(analysis / "e10" / "inputs.csv").set_index(["dataset", "row"])
+    report = pd.read_csv(analysis / "e10" / "report.csv")
+    lines = [
+        r"\begin{tabular}{@{}llrrrrrrr@{}}",
+        r"\toprule",
+        r" & & \multicolumn{4}{c}{Probe chosen on validation} & \multicolumn{2}{c}{Gain, our probe}"
+        r" & 10 splits \\",
+        r"\cmidrule(lr){3-6}\cmidrule(lr){7-8}\cmidrule(l){9-9}",
+        r"Graph & Backbone & Untrained & Trained & Range & $-\,R^*$ & Stored & Graph"
+        r" & $-\,R^*$ \\",
+        r"\midrule",
+    ]
+    for dataset in HETERO:
+        rows = report[report.dataset == dataset].set_index(["backbone", "statistics", "probe"])
+        star = inputs.loc[dataset]
+        star = star[star.is_r_star].index[0]
+        cells = [rf"\multicolumn{{9}}{{@{{}}l}}{{\emph{{{HETERO_NAMES[dataset]}}}"
+                 + (" (ROC-AUC)" if dataset == "Minesweeper" else "") + ": "
+                 + ", ".join(
+                     (r"\textbf{" if name == star else "") + f"{label} {inputs.at[(dataset, name), 'valsel']:.1f}"
+                     + ("}" if name == star else "")
+                     for name, label in INPUT_ROWS
+                 ) + r"} \\"]  # fmt: skip
+        for backbone in BACKBONES:
+            v = rows.loc[(backbone, "stored", "valsel")]
+            g_stored = rows.loc[(backbone, "stored", "graphssl"), "gain"]
+            g_graph = rows.loc[(backbone, "graph", "graphssl"), "gain"]
+            fixed = rows.loc[(backbone, "stored", "graphssl, 10 fixed splits"), "D_r_star"]
+            cells.append(
+                " & ".join([
+                    "", BACKBONE_NAMES[backbone], number(v.untrained), number(v.trained_mean),
+                    f"{number(v.trained_min)}--{number(v.trained_max)}", signed(v.D_r_star),
+                    signed(g_stored), signed(g_graph), signed(fixed),
+                ]) + r" \\"
+            )  # fmt: skip
+        lines += cells
+    write_table(out, "tab_e10.tex", [*lines, r"\bottomrule", r"\end{tabular}"])
+
+
+def tab_e11(analysis: Path, out: Path) -> None:
+    """E11: the tuned GCN objectives against A^2X, with the shared recipe for reference."""
+    cells = pd.read_csv(analysis / "e11" / "cells.csv")
+    rule = cells[cells.rule].set_index("dataset")
+    report = pd.read_csv(analysis / "e11" / "report.csv")
+    lines = [
+        r"\begin{tabular}{@{}lrrrrrlr@{}}",
+        r"\toprule",
+        r" & & \multicolumn{2}{c}{Mean of eight objectives} & & & & Lift over \\",
+        r"\cmidrule(lr){3-4}",
+        r"Dataset & $\hat A^2X$ & Shared & Tuned & $D_\text{tuned}$ [95\% interval] & Above"
+        r" & Best tuned objective & shared, one seed \\",
+        r"\midrule",
+    ]
+    for dataset in DATASETS:
+        r = rule.loc[dataset]
+        rows = report[report.dataset == dataset]
+        best = rows.loc[rows.tuned.idxmax()]
+        text = f"{signed(r.D, 2)} [{signed(r.lo, 2)}, {signed(r.hi, 2)}]"
+        lines.append(
+            " & ".join([
+                DATASET_NAMES[dataset], number(r.reference_mean), number(rows.shared_e1.mean()),
+                number(r.objectives_mean), r"\textbf{" + text + "}" if r.favors else text,
+                f"{int(r.objectives_above_ref)} of 8",
+                f"{NAMES[best.objective]} ({signed(best.D)})",
+                signed(rows.lift_over_c00_default_probe.mean()),
+            ]) + r" \\"
+        )  # fmt: skip
+    write_table(out, "tab_e11.tex", [*lines, r"\bottomrule", r"\end{tabular}"])
+
+
+def tab_e11_configs(analysis: Path, out: Path) -> None:
+    """E11: the configuration selected on validation for each objective and dataset."""
+    report = pd.read_csv(analysis / "e11" / "report.csv")
+    norm = {"batch": "BN", "layer": "LN", "none": "--"}
+    lines = [
+        r"\begin{tabular}{@{}l" + "c" * len(DATASETS) + "@{}}",
+        r"\toprule",
+        "Objective & " + " & ".join(SHORT.get(d, d) for d in DATASETS) + r" \\",
+        r"\midrule",
+    ]
+    for objective in METHODS_V2:
+        rows = report[report.objective == objective].set_index("dataset")
+        if rows.empty:
+            continue
+        fields = [NAMES[objective]]
+        for dataset in DATASETS:
+            r = rows.loc[dataset]
+            fields.append(f"{r.hidden}/{r.layers}/{norm[r.norm]}/{r.steps}")
+        lines.append(" & ".join(fields) + r" \\")
+    write_table(out, "tab_e11_configs.tex", [*lines, r"\bottomrule", r"\end{tabular}"])
+
+
 def main() -> None:
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -1025,10 +1613,19 @@ def main() -> None:
     fig_propagation(args.analysis, args.out)
     fig_probe_scatter(args.analysis, args.out)
     fig_rankings(args.analysis, args.out)
+    fig_cora_references(args.analysis, args.out)
+    fig_calibration_example(args.analysis, args.out)
+    fig_calibration_short(args.analysis, args.out)
     fig_gcn_baselines(args.analysis, args.out)
+    fig_stress_tests(args.analysis, args.out)
     fig_probe_calibration(args.analysis, args.out)
     fig_rank_transfer(args.analysis, args.out)
     tab_datasets(args.analysis, args.out)
+    tab_selected_endpoints(args.analysis, args.out)
+    tab_label_budgets(args.analysis, args.out)
+    tab_e10(args.analysis, args.out)
+    tab_e11(args.analysis, args.out)
+    tab_e11_configs(args.analysis, args.out)
     tab_main(args.analysis, args.out)
     tab_probe_gains(args.analysis, args.out)
     tab_e3(args.analysis, args.out)

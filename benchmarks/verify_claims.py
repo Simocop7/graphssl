@@ -550,16 +550,16 @@ R[-1]["recomputed"] = f"{max(diff):.2f}"
 taus = []
 taus_k = []
 for ds, bb in itertools.product(SIX, BB):
-    ref = gains(df, ds, "graphssl", bbs=[bb]).groupby("method").gain.mean()
+    ref = gains(df, ds, "graphssl", bbs=[bb]).groupby("method").acc.mean()
     for p in ["adam100", "adam5000", "liblinear"]:
         taus.append(
             kendalltau(
-                ref, gains(df, ds, p, bbs=[bb]).groupby("method").gain.mean()[ref.index]
+                ref, gains(df, ds, p, bbs=[bb]).groupby("method").acc.mean()[ref.index]
             ).statistic
         )
     taus_k.append(
         kendalltau(
-            ref, gains(df, ds, "knn", bbs=[bb]).groupby("method").gain.mean()[ref.index]
+            ref, gains(df, ds, "knn", bbs=[bb]).groupby("method").acc.mean()[ref.index]
         ).statistic
     )
 chk(
@@ -579,8 +579,8 @@ chk(
 bbpairs = []
 for ds in SIX:
     for a, b in itertools.combinations(BB, 2):
-        x = gains(df, ds, "graphssl", bbs=[a]).groupby("method").gain.mean()
-        y = gains(df, ds, "graphssl", bbs=[b]).groupby("method").gain.mean()
+        x = gains(df, ds, "graphssl", bbs=[a]).groupby("method").acc.mean()
+        y = gains(df, ds, "graphssl", bbs=[b]).groupby("method").acc.mean()
         bbpairs.append((ds, a, b, kendalltau(x, y[x.index]).statistic))
 t = pd.DataFrame(bbpairs, columns=["ds", "a", "b", "tau"])
 chk("robust", "tau between backbones over 18 pairs: range", rng(t.tau), (0.21, 0.93), 2)
@@ -597,6 +597,20 @@ chk(
     t[(t.ds == "CoauthorCS") & (t.a == "gcn") & (t.b == "gin")].tau.item(),
     0.29,
     2,
+)
+chk(
+    "robust",
+    "linear, kNN and backbone comparison counts",
+    (len(taus), len(taus_k), len(t)),
+    (54, 18, 18),
+    0,
+)
+chk("robust", "median agreement between backbones", t.tau.median(), 0.57, 2)
+chk(
+    "robust",
+    "BGRL and GraphCL accuracy on Cora, GCN then GIN",
+    [cell("Cora", bb, m) for m in ("bgrl", "graphcl") for bb in ("gcn", "gin")],
+    (81.3, 62.8, 82.2, 81.0),
 )
 sub = t[t.ds.isin(["AmazonComputers", "AmazonPhoto", "CoauthorCS"])]
 chk("robust", "backbone tau on Amazon/CS range", rng(sub.tau), (0.21, 0.71), 2)
@@ -2058,8 +2072,8 @@ chk(
 )
 chk(
     "scale",
-    "training labels: fifty times the largest other",
-    ds_.loc["ogbn-arxiv", "train"] / ds_.drop(["ogbn-arxiv", "arxiv-year"]).train.max(),
+    "training labels: fifty times the largest of the six primary graphs",
+    ds_.loc["ogbn-arxiv", "train"] / ds_.loc[SIX, "train"].max(),
     50,
     0,
 )
@@ -2292,7 +2306,7 @@ wd = np.mean([e6_cell(W, "gcn", m) for m in SSL]) - wa
 def e6_seeds(ds, bb, method, probe="valsel"):
     d = E6[(E6.ds == ds) & (E6.probe == probe)]
     d = d[d.key.map(lambda k: isinstance(k, tuple) and k[0] == bb and k[1] == method)]
-    return d.test.to_numpy()
+    return d.sort_values("key").test.to_numpy()
 
 
 boot = np.random.default_rng(20261114)
@@ -2433,6 +2447,264 @@ for dataset in [*SIX, W, "ogbn-arxiv", "arxiv-year"]:
         figure_refs.loc[dataset, ["gain", "gain_lo", "gain_hi", "D_block_lo", "D_block_hi"]],
         3,
     )
+
+
+# Compare printed rows (including which E9 differences are bold) against raw probe fits.
+def printed_rows(name):
+    with open(P + "figures/" + name) as source:
+        return {
+            fields[0].replace(" ", ""): fields[1:]
+            for line in source
+            if "&" in line and line.rstrip().endswith("\\\\")
+            for fields in [
+                [v.strip().replace("$-$", "-") for v in line.rstrip().rstrip("\\").split("&")]
+            ]
+        }
+
+
+sensitivity = printed_rows("tab_probe_sensitivity.tex")
+budget_table = printed_rows("tab_label_budgets.tex")
+budget_results = pd.read_csv(P + "analysis/e9/cells.csv")
+budget_results = budget_results[
+    (budget_results.backbone == "gcn") & (budget_results.reference == "propagated A^2X")
+].set_index(["dataset", "val", "k"])
+budgets = [1, 2, 5, 10, 20]
+budget_counts = {mode: np.zeros(5, dtype=int) for mode in ("standard", "small")}
+default_rows = (
+    pd.read_csv(P + "analysis/e6/reference.csv").query("probe=='graphssl'").set_index("dataset")
+)
+for ds in [*SIX, W]:
+    probe_order = ["valsel", "liblinear", "graphssl"]
+    means = [np.mean([e6_cell(ds, "gcn", m, probe) for m in SSL]) for probe in probe_order]
+    prop = [e6_in(ds, "A2X", probe) for probe in probe_order]
+    expected = [f"{m - p:+.1f}" for m, p in zip(means, prop, strict=True)]
+    expected += [f"{v:.1f}" for v in prop[1:] + means[1:]]
+    chk(
+        "e6",
+        f"{ds}: all seven printed probe-sensitivity entries",
+        expected == sensitivity[ds],
+        1,
+        0,
+    )
+    blocks = np.mean([e6_seeds(ds, "gcn", m, "graphssl") for m in SSL], axis=0) - prop[-1]
+    samples = np.random.default_rng(0).choice(blocks, size=(10000, len(blocks)))
+    chk(
+        "e6",
+        f"{ds}: default-probe contrast and joint interval",
+        [blocks.mean(), *np.percentile(samples.mean(axis=1), [2.5, 97.5])],
+        default_rows.loc[ds, ["D", "D_block_lo", "D_block_hi"]],
+        3,
+    )
+
+    with open(sorted(glob.glob(P + f"e9/{ds}/probes__*.json"))[-1]) as source:
+        rows = json.load(source)["rows"]
+    fits = {}
+    for row in rows:
+        if row["name"] == "propagated A^2X":
+            method = "propagation"
+        elif row["name"].startswith("gcn/") and "untrained" not in row["checkpoint"]:
+            method = row["name"].split("/")[-1].split("_seed")[0]
+        else:
+            continue
+        for fit in row["label_budgets"]:
+            selected = max(
+                (fit[p] for p in ["graphssl", "graphssl_alln", "liblinear"]),
+                key=lambda x: x["val_acc"],
+            )
+            key = (fit["val"], fit["k"], fit["draw"], method)
+            assert key not in fits
+            fits[key] = 100 * selected["test_acc"]
+    expected = []
+    for mode in budget_counts:
+        for i, k in enumerate(budgets):
+            paired = np.array(
+                [
+                    np.mean([fits[mode, k, draw, m] for m in SSL])
+                    - fits[mode, k, draw, "propagation"]
+                    for draw in range(10)
+                ]
+            )
+            sampled = np.random.default_rng(0).choice(paired, size=(2000, 10))
+            lo, hi = np.percentile(sampled.mean(axis=1), [2.5, 97.5])
+            passed = paired.mean() >= 1 and lo > 0
+            budget_counts[mode][i] += passed
+            chk(
+                "e9",
+                f"{ds}, {mode}, K={k}: paired mean and interval",
+                [paired.mean(), lo, hi],
+                budget_results.loc[(ds, mode, k), ["D", "lo", "hi"]],
+                3,
+            )
+            if mode == "standard":
+                val = f"{paired.mean():+.1f}"
+                expected.append(r"\textbf{" + val + "}" if passed else val)
+    chk("e9", f"{ds}: printed effects and threshold markings", expected == budget_table[ds], 1, 0)
+for mode, label in [("standard", "Graphsmeetingrule"), ("small", "Withsmallvalidationset")]:
+    chk("e9", mode + " counts by budget", budget_counts[mode], budget_table[label], 0)
+chk(
+    "e9",
+    "largest primary count and budgets passing the four-graph rule",
+    [max(budget_counts["standard"]), sum(budget_counts["standard"] >= 4)],
+    [2, 0],
+    0,
+)
+chk(
+    "e6",
+    "single-probe pretrained GCN means differ by under half a point on six graphs",
+    all(
+        abs(
+            np.mean(
+                [
+                    e6_cell(ds, "gcn", m, "graphssl") - e6_cell(ds, "gcn", m, "liblinear")
+                    for m in SSL
+                ]
+            )
+        )
+        < 0.5
+        for ds in SIX
+    ),
+    1,
+    0,
+)
+
+with open(P + "figures/tab_selected_endpoints.tex") as source:
+    endpoint_rows = [
+        line.strip().rstrip("\\").split(" & ")
+        for line in source
+        if " & " in line and line.split(" & ")[0].replace(" ", "") in SIX
+    ]
+stops = pd.read_csv(P + "analysis/e5/e5.csv").query("backbone=='gcn' and stop_step==3000")
+chk("e5", "coverage of the available selected GCN endpoints", len(endpoint_rows), len(stops), 0)
+for row in stops.itertuples():
+    with open(
+        sorted(glob.glob(P + "e5/probes_selected_endpoint/" + row.dataset + "/probes__*.json"))[-1]
+    ) as source:
+        rows = json.load(source)["rows"]
+    fitted = {r["name"]: r["protocols"] for r in rows}
+    scores = []
+    for seed in range(row.seeds):
+        protocols = fitted[f"gcn/{row.method}_seed{seed}"]
+        a, b = [protocols[key]["fits"][0] for key in ("graphssl", "liblinear")]
+        winner = b if b["val_acc"] > a["val_acc"] else a
+        scores.append([100 * f["test_acc"] for f in [a, b, winner]])
+    fields = next(
+        r
+        for r in endpoint_rows
+        if r[0].replace(" ", "") == row.dataset and r[1].lower().replace(" ", "_") == row.method
+    )
+    chk(
+        "e5",
+        f"{row.dataset} {row.method}: rescored selected endpoint",
+        [row.seeds, *np.mean(scores, axis=0)],
+        [float(x) for x in fields[2:]],
+    )
+
+# Verify the typeset absolute-score rows, including values immediately below rounding ties.
+with open(P + "figures/tab_reference_accuracies.tex") as source:
+    absolute_rows = {
+        fields[0]: fields[1:]
+        for line in source
+        if " of 8" in line
+        for fields in [[v.strip() for v in line.rstrip().rstrip("\\").split("&")]]
+    }
+for ds in [*SIX, W]:
+    vals = [e6_cell(ds, "gcn", m) for m in SSL]
+    prop = e6_in(ds, "A2X")
+    expected = [
+        e6_in(ds, "raw"),
+        prop,
+        e6_cell(ds, "gcn", "untrained"),
+        np.mean(vals),
+        min(vals),
+        max(vals),
+    ]
+    row = absolute_rows[
+        {
+            "CoauthorCS": "Coauthor CS",
+            "AmazonPhoto": "Amazon Photo",
+            "AmazonComputers": "Amazon Computers",
+        }.get(ds, ds)
+    ]
+    chk(
+        "figures",
+        f"{ds}: six printed absolute accuracies and count above propagation",
+        row == [*[f"{v:.1f}" for v in expected], f"{sum(v > prop for v in vals)} of 8"],
+        1,
+        0,
+    )
+    for m in [*SSL, "untrained"]:
+        selected_keys = E6[(E6.ds == ds) & (E6.probe == "valsel")].key
+        actual_seeds = sorted(
+            k[2] for k in selected_keys if isinstance(k, tuple) and k[:2] == ("gcn", m)
+        )
+        if actual_seeds != list(range(10)):
+            raise ValueError(f"Incomplete E6 group: {ds} {m}")
+cora_mean = np.mean([e6_cell("Cora", "gcn", m) for m in SSL])
+cora_u = e6_cell("Cora", "gcn", "untrained")
+chk(
+    "graph",
+    "Cora G, D and the reference gap in points",
+    (cora_mean - cora_u, cora_mean - e6_in("Cora", "A2X"), e6_in("Cora", "A2X") - cora_u),
+    (6.85, -1.90, 8.75),
+    2,
+)
+for methods, expected in [
+    (SSL, (-0.17, -0.48, 0.17)),
+    ([m for m in SSL if m != "graphdino"], (0.24, -0.05, 0.54)),
+]:
+    by_seed = np.mean([e6_seeds("PubMed", "gcn", m) for m in methods], axis=0) - e6_in(
+        "PubMed", "A2X"
+    )
+    sample = np.random.default_rng(0).integers(len(by_seed), size=(10000, len(by_seed)))
+    interval = np.percentile(by_seed[sample].mean(axis=1), [2.5, 97.5])
+    chk(
+        "graph",
+        f"PubMed D and joint-seed interval, {len(methods)} objectives",
+        (by_seed.mean(), *interval),
+        expected,
+        2,
+    )
+
+# Enumerate partitions afresh from the checkpoint probe JSONs. The saved figure CSV
+# rounds its summaries, so compute the strict comparison before rounding either side.
+halves = [list(group) for group in itertools.combinations(range(10), 5) if 0 in group]
+chk("robust", "distinct unordered five-versus-five partitions", len(halves), 126, 0)
+below = 0
+for ds in SIX:
+    tables = {
+        b: gains(df, ds, "graphssl", bbs=[b])
+        .pivot(index="method", columns="seed", values="acc")
+        .loc[SSL, range(10)]
+        .to_numpy()
+        for b in BB
+    }
+    within = {b: [] for b in BB}
+    across = {pair: [] for pair in itertools.combinations(BB, 2)}
+    for left in halves:
+        right = sorted(set(range(10)) - set(left))
+        means = {
+            b: (table[:, left].mean(axis=1), table[:, right].mean(axis=1))
+            for b, table in tables.items()
+        }
+        for b in BB:
+            within[b].append(kendalltau(*means[b]).statistic)
+        for a, b in across:
+            across[a, b].append(
+                (
+                    kendalltau(means[a][0], means[b][1]).statistic
+                    + kendalltau(means[a][1], means[b][0]).statistic
+                )
+                / 2
+            )
+    floor = min(np.mean(group) for group in within.values())
+    below += sum(np.percentile(group, 95) < floor for group in across.values())
+chk(
+    "robust",
+    "cross-backbone 95th percentile below lowest within mean from raw probes",
+    below,
+    15,
+    0,
+)
 
 tc = pd.read_csv(P + "analysis/e6/tau_ceiling.csv")
 w = tc[tc.kind == "within"]
@@ -3015,6 +3287,53 @@ chk(
     2,
 )
 
+# Read the same display columns as the three worked examples; rebuild them from raw fits.
+opening = figure_refs.loc["Cora", ["raw", "A2X", "untrained_gcn", "gcn_mean"]]
+opening_raw = [
+    e6_in("Cora", "raw"),
+    e6_in("Cora", "A2X"),
+    e6_cell("Cora", "gcn", "untrained"),
+    np.mean([e6_cell("Cora", "gcn", m) for m in SSL]),
+]
+chk(
+    "figures",
+    "four Cora labels on the opening accuracy plot",
+    [f"{v:.1f}" for v in opening] == [f"{v:.1f}" for v in opening_raw],
+    1,
+    0,
+)
+
+rank_panel = pd.read_csv(P + "analysis/cells.csv").query("dataset=='Cora' and probe=='graphssl'")
+rank_panel = rank_panel.set_index(["backbone", "method"])
+for b in ["gcn", "gin"]:
+    chk(
+        "figures",
+        f"Cora objective scores displayed for {b}",
+        [cell("Cora", b, m) for m in SSL],
+        [round(rank_panel.at[(b, m), "acc"], 3) for m in SSL],
+        3,
+    )
+chk(
+    "robust",
+    "BGRL ahead of AFGRL on Cora GCN, behind on GIN",
+    [cell("Cora", b, "bgrl") > cell("Cora", b, "afgrl") for b in ("gcn", "gin")],
+    [1, 0],
+    0,
+)
+example = pd.read_csv(P + "analysis/e7/cells.csv").query(
+    "dataset=='CoauthorCS' and backbone=='gcn'"
+)
+example = example.set_index(["condition", "probe"])
+for condition, records in [("running", R7), ("graph", G7)]:
+    for probe in ["adam100", "graphssl"]:
+        row = example.loc[(condition, probe)]
+        chk(
+            "figures",
+            f"Coauthor CS labeled endpoints, {condition}, {probe}",
+            [unt7(records, "CoauthorCS", "gcn", probe), objs7(records, "CoauthorCS", "gcn", probe)],
+            [round(row.untrained, 1), round(row.objectives, 1)],
+        )
+
 # Every displayed E7 cell must come from paired evaluations on the same device.
 calibration = pd.read_csv(P + "analysis/e7/rule3_inflation.csv").set_index(
     ["condition", "dataset", "backbone"]
@@ -3036,6 +3355,174 @@ for condition, small, arxiv in [("running", R7, RX), ("graph", G7, GX)]:
         ]
         shown = task_cells.loc[(condition, ds, bb), ["untrained", "objectives", "mean_gain"]]
         chk("figures", f"{ds}, {bb}, {condition}: task table", actual, shown, 3)
+
+chk(
+    "probe",
+    "Coauthor CS trained GCN accuracy, short and default before/after calibration",
+    [
+        objs7(rows, "CoauthorCS", "gcn", probe)
+        for rows in (R7, G7)
+        for probe in ("adam100", "graphssl")
+    ],
+    (91.8, 92.2, 91.9, 92.2),
+)
+chk(
+    "probe",
+    "Coauthor CS standardized short-probe untrained accuracy and three Adam control gains",
+    (
+        unt("CoauthorCS", "gcn", "adam100_std", "CoauthorCS_std"),
+        mean_gain("CoauthorCS", "gcn", "adam100_std", "CoauthorCS_std"),
+        mean_gain("CoauthorCS", "gcn", "adam5000"),
+        mean_gain("CoauthorCS", "gcn", "adam5000_std", "CoauthorCS_std"),
+    ),
+    (89.2, 2.3, 1.0, 1.8),
+)
+chk(
+    "scale",
+    "same Mac GPU, subject GCN short-probe untrained before/after calibration",
+    [unt7(rows, "ogbn-arxiv", "gcn", "adam100") for rows in (RX, GX)],
+    (46.5, 67.9),
+)
+[result_file] = glob.glob("benchmarks/reproductions/bgrl_ogbn_arxiv/bgrl__*.json")
+with open(result_file) as source:
+    published_recipe = json.load(source)["per_seed"]
+for condition, expected in [("bgrl", (72.31, 71.32)), ("random_init", (70.23, 69.53))]:
+    chk(
+        "scale",
+        f"published pretraining recipe, {condition}, validation and test",
+        [
+            100 * np.mean([r[condition][f"{split}_acc_linear"] for r in published_recipe])
+            for split in ("val", "test")
+        ],
+        expected,
+        2,
+    )
+
+# Historical implementation diagnostics have separate artifacts from the E1 training grid.
+for pattern, field, expected in [
+    ("ablations/gcn_bn_momentum_0.01/PubMed/supervised__*.json", "test_acc_head", 49.7),
+    ("results/PubMed/supervised__20261009T213043Z.json", "test_acc_head", 73.8),
+    ("ablations/gcn_bn_momentum_0.01/Cora/dgi__*.json", "test_acc_knn", 64.9),
+    ("results/Cora/dgi__20261009T213748Z.json", "test_acc_knn", 73.5),
+    ("ablations/untrained_encoder/Cora/bgrl__20261009T023509Z.json", "test_acc_knn", 60.3),
+]:
+    [filename] = glob.glob("benchmarks/" + pattern)
+    with open(filename) as source:
+        records = json.load(source)["per_seed"]
+    chk(
+        "app",
+        f"{pattern}: seed count and development accuracy",
+        (len(records), 100 * np.mean([r[field] for r in records])),
+        (10, expected),
+    )
+for directory, expected in [("ogbn_arxiv", 33.7), ("ogbn_arxiv_20261012", 52.9)]:
+    [filename] = glob.glob(f"benchmarks/stress/{directory}/dgi__*.json")
+    with open(filename) as source:
+        stress = json.load(source)
+    chk(
+        "app",
+        f"{directory}: untrained and final DGI kNN",
+        [100 * stress[k]["test_acc_knn"] for k in ("untrained", "final")],
+        (53.3, expected),
+    )
+    if directory == "ogbn_arxiv":
+        chk(
+            "app",
+            "DGI development loss below 0.001 at epoch two",
+            stress["epochs"][1]["loss"] < 0.001,
+            1,
+            0,
+        )
+
+
+# E10 and E11 (Section 3.2 and their appendices), from the raw probe fits. Validation selection
+# is written out again here: the probe with the best validation score, ties to the first listed.
+def edge_fits(folder, probes):
+    with open(sorted(glob.glob(P + folder + "/probes__*.json"))[-1]) as source:
+        result = json.load(source)
+    models, inputs = {}, {}
+    for row in result["rows"]:
+        fits = [row["protocols"][p]["fits"][0] for p in probes]
+        best = max(range(len(fits)), key=lambda i: (fits[i]["val_acc"], -i))
+        test, val = 100 * fits[best]["test_acc"], 100 * fits[best]["val_acc"]
+        if not row.get("checkpoint"):
+            inputs[row["name"]] = (test, val)
+            continue
+        parts = row["checkpoint"].split("/")
+        objective, seed = parts[-1][: -len(".pt")].rsplit("_seed", 1)
+        objective = "untrained" if "untrained" in parts[-4] else objective
+        models.setdefault((parts[-2], objective), {})[int(seed)] = test
+    return models, inputs
+
+
+def edge_mean(models, backbone, objective, seeds=None):
+    per = models[(backbone, objective)]
+    return np.mean([v for s, v in per.items() if seeds is None or s in seeds])
+
+
+tuned_d, above_pubmed = [], None
+for ds in SIX:
+    models, inputs = edge_fits(f"e11/probes/{ds}", ["graphssl", "liblinear"])
+    means = {m: edge_mean(models, "gcn", m, range(5)) for m in SSL}
+    tuned_d.append(np.mean(list(means.values())) - inputs["propagated A^2X"][0])
+    if ds == "PubMed":
+        above_pubmed = sum(v > inputs["propagated A^2X"][0] for v in means.values())
+        deeper = np.mean(list(means.values())) - inputs["propagated A^3X"][0]
+        best_k = max(["propagated A^1X", "propagated A^2X", "propagated A^3X"],
+                     key=lambda n: inputs[n][1])  # fmt: skip
+    if ds == "Cora":
+        cora_lift = [means[m] - e6_cell("Cora", "gcn", m) for m in ("graphdino", "graphcl")]
+chk("e11", "D_tuned on the six graphs", tuned_d, (-0.01, -2.35, 1.35, -0.55, -0.34, -0.01), 2)
+chk("e11", "PubMed: tuned objectives above A^2X", above_pubmed, 7, 0)
+chk("e11", "PubMed: depth chosen on validation and the difference from it",
+    [best_k == "propagated A^3X", deeper], (1, 2.8))  # fmt: skip
+chk("e11", "Cora: GraphDINO and GraphCL over the shared recipe", cora_lift, (5.4, 1.6))
+norms = [
+    json.load(open(f))["config"]["set"].get("encoder.norm_type")
+    for f in sorted(glob.glob(P + "e11/selection/*/*.json"))
+]
+dino = [
+    json.load(open(f))["selected"] for f in sorted(glob.glob(P + "e11/selection/*/graphdino.json"))
+]
+chk("e11", "selected configurations keeping batch norm, of all; GraphDINO's modal choice",
+    (norms.count("batch"), len(norms), max(dino.count(c) for c in dino), len(dino)),
+    (17, 48, 5, 6), 0)  # fmt: skip
+
+e10 = {ds: edge_fits(f"e10/probes/{ds}", ["graphssl", "liblinear"])
+       for ds in ("RomanEmpire", "AmazonRatings", "Minesweeper")}  # fmt: skip
+rows = {}
+for ds, (models, inputs) in e10.items():
+    star = max(["raw features", "propagated A^2X", "concat X..A^2X"], key=lambda n: inputs[n][1])
+    for bb in ("gcn", "gin", "transformer"):
+        rows[ds, bb] = np.mean([edge_mean(models, bb, m) for m in SSL]) - inputs[star][0]
+    rows[ds, "star"] = star
+roman = e10["RomanEmpire"][1]
+chk("e10", "Roman-empire: raw, A^2X and side-by-side features; Minesweeper side by side",
+    [roman["raw features"][0], roman["propagated A^2X"][0], roman["concat X..A^2X"][0],
+     e10["Minesweeper"][1]["concat X..A^2X"][0]], (64.5, 44.8, 76.0, 89.4))  # fmt: skip
+chk("e10", "average objective minus R*: Transformer and GCN on Roman-empire and Minesweeper",
+    [rows["RomanEmpire", "transformer"], rows["Minesweeper", "transformer"],
+     rows["RomanEmpire", "gcn"], rows["Minesweeper", "gcn"]], (-5.6, 0.4, -29.9, -18.2))  # fmt: skip
+chk("e10", "Amazon-ratings: R* is A^2X; backbones trail it by 0.8 to 3.0",
+    [rows["AmazonRatings", "star"] == "propagated A^2X",
+     -max(rows["AmazonRatings", b] for b in ("gcn", "gin", "transformer")),
+     -min(rows["AmazonRatings", b] for b in ("gcn", "gin", "transformer"))], (1, 0.8, 3.0))  # fmt: skip
+chk("e10", "no backbone ahead of R* by one point on any graph",
+    max(v for k, v in rows.items() if k[1] != "star") < 1, 1, 0)  # fmt: skip
+gcn_vs_a2x = (
+    np.mean([edge_mean(e10["RomanEmpire"][0], "gcn", m) for m in SSL]) - roman["propagated A^2X"][0]
+)
+chk("e10", "Roman-empire: GCN objectives minus A^2X", gcn_vs_a2x, 1.4)
+gin = []
+for folder in ("e10/probes/RomanEmpire", "e10/probes_graph/RomanEmpire"):
+    models, _ = edge_fits(folder, ["graphssl"])
+    trained = np.mean([edge_mean(models, "gin", m) for m in SSL])
+    gin += [trained, edge_mean(models, "gin", "untrained")]
+chk("e10", "Roman-empire GIN, our probe: trained and untrained, stored then graph statistics",
+    gin, (55.1, 68.8, 56.0, 45.6))  # fmt: skip
+chk("e10", "Roman-empire GIN gain, stored and graph statistics",
+    [gin[0] - gin[1], gin[2] - gin[3]], (-13.7, 10.3))  # fmt: skip
+
 
 # ZINC scores are errors. Compare each trained encoder with its own pretraining baseline.
 zinc_expected = {

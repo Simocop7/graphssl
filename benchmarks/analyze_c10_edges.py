@@ -165,7 +165,10 @@ def e9(root: Path, datasets: list[str] | None = None) -> None:
             f"{len(favorable[(A2X, k, 'standard')])} of 7 {favorable[(A2X, k, 'standard')]}"
         )
     if not budgets:
-        verdict.append("VERDICT: no budget has 4 of 7 graphs: C10 extends to 1-20 labels per class")
+        verdict.append(
+            "VERDICT: no budget meets the prespecified 4-of-7 criterion; "
+            "dataset-specific advantages remain (this is not an equivalence test)"
+        )
     else:
         verdict.append(
             f"VERDICT: with K in {budgets} labels per class the average pretrained GCN exceeds "
@@ -258,7 +261,7 @@ def e10(root: Path, datasets: list[str] | None = None) -> None:
     verdict.append(
         "VERDICT Q1: C10 does not extend to heterophilous graphs"
         if len(q1) >= 2
-        else "VERDICT Q1: C10 also holds on these heterophilous graphs"
+        else "VERDICT Q1: the prespecified 2-of-3 reversal criterion is not met"
     )
     winners = [b for b in BACKBONES if len(q2[b]) >= 2]
     for b in BACKBONES:
@@ -268,9 +271,11 @@ def e10(root: Path, datasets: list[str] | None = None) -> None:
     verdict.append(
         f"VERDICT Q2: pretraining adds beyond the best parameter-free filter with {winners}"
         if winners
-        else "VERDICT Q2: no backbone's average objective exceeds a linear probe on [X, AX, A^2X]"
+        else "VERDICT Q2: no backbone meets the prespecified 2-of-3 criterion against R*; "
+        "positive differences below one point do not meet the rule"
     )
     write(root, "e10", rows, verdict)
+    e10_report(root, datasets)
 
 
 # ---------------------------------------------------------------------------- E11
@@ -322,6 +327,146 @@ def e11(root: Path, datasets: list[str] | None = None) -> None:
             "VERDICT: C10 withdrawn as a general statement; kept for the shared protocol"
         )
     write(root, "e11", rows, verdict)
+    e11_report(root, datasets)
+
+
+# ------------------------------------------------------------- reported, no rule (E10, E11)
+
+
+def write_rows(path: Path, rows: list[dict]) -> None:
+    with path.open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+
+
+def fixed_split_table(result: dict, probe: str = "graphssl") -> tuple[dict, dict]:
+    """(models[(backbone, objective)][seed], inputs[name]): one probe, mean over the fixed splits."""
+    models: dict = defaultdict(dict)
+    inputs = {}
+    for row in result["rows"]:
+        splits = row.get("fixed_splits") or []
+        if not splits:
+            continue
+        score = 100 * float(np.mean([s["protocols"][probe]["fits"][0]["test_acc"] for s in splits]))
+        key = parse(row)
+        if key is None:
+            inputs[row["name"]] = score
+        else:
+            models[(key[0], key[1])][key[2]] = score
+    return models, inputs
+
+
+def e10_report(root: Path, datasets: list[str] | None = None) -> None:
+    """What PLAN.md lists as reported without a rule: the gain over the untrained encoder per
+    backbone with stored and graph statistics, the best objective per backbone, the ten fixed
+    splits and the input rows. Writes ``analysis/e10/report.csv`` and ``inputs.csv``."""
+    rows, input_rows = [], []
+    for dataset in datasets or E10_DATASETS:
+        running = latest(root / "e10" / "probes" / dataset)
+        graph = latest(root / "e10" / "probes_graph" / dataset)
+        tables = {
+            ("stored", "valsel"): split0_table(running, ["graphssl", "liblinear"])[:2],
+            ("stored", "graphssl"): split0_table(running, ["graphssl"])[:2],
+            ("graph", "graphssl"): split0_table(graph, ["graphssl"])[:2],
+            ("stored", "graphssl, 10 fixed splits"): fixed_split_table(running),
+        }
+        _, inputs, inputs_val = split0_table(running, ["graphssl", "liblinear"])
+        r_star = max((RAW, A2X, CONCAT), key=lambda n: inputs_val[n])
+        for name, value in inputs.items():
+            input_rows.append(
+                {
+                    "dataset": dataset, "metric": running["metric"], "row": name,
+                    "valsel": round(value, 3), "valsel_val": round(inputs_val[name], 3),
+                    "graphssl": round(tables[("stored", "graphssl")][1][name], 3),
+                    "graphssl_fixed_splits": round(
+                        tables[("stored", "graphssl, 10 fixed splits")][1][name], 3
+                    ),
+                    "is_r_star": name == r_star,
+                }
+            )  # fmt: skip
+        for (stats, probe), (models, refs) in tables.items():
+            # Input rows have no normalization statistics: the graph-statistics file omits them.
+            refs = refs or tables[("stored", "graphssl")][1]
+            for backbone in BACKBONES:
+                seeds = sorted(
+                    set.intersection(*[set(models[(backbone, o)]) for o in OBJECTIVES])
+                    & set(models[(backbone, "untrained")])
+                )
+                means = {
+                    o: float(np.mean([models[(backbone, o)][s] for s in seeds])) for o in OBJECTIVES
+                }
+                untrained = float(np.mean([models[(backbone, "untrained")][s] for s in seeds]))
+                trained = float(np.mean(list(means.values())))
+                best = max(OBJECTIVES, key=lambda o: means[o])
+                rows.append(
+                    {
+                        "dataset": dataset, "metric": running["metric"], "backbone": backbone,
+                        "statistics": stats, "probe": probe, "n_seeds": len(seeds),
+                        "untrained": round(untrained, 3), "trained_mean": round(trained, 3),
+                        "trained_min": round(min(means.values()), 3),
+                        "trained_max": round(max(means.values()), 3),
+                        "gain": round(trained - untrained, 3), "best_objective": best,
+                        "r_star": r_star, "D_r_star": round(trained - refs[r_star], 3),
+                        "D_A2X": round(trained - refs[A2X], 3),
+                        "objectives_above_r_star": sum(v > refs[r_star] for v in means.values()),
+                    }
+                )  # fmt: skip
+    write_rows(root / "analysis" / "e10" / "report.csv", rows)
+    write_rows(root / "analysis" / "e10" / "inputs.csv", input_rows)
+
+
+def e11_report(root: Path, datasets: list[str] | None = None) -> None:
+    """What PLAN.md lists as reported without a rule: each tuned objective against A^2X, the
+    selected configurations, and the lift over the shared protocol (c00 at seed 100, the same
+    device, our probe; and E1's ten-seed mean, another device for some datasets). Writes
+    ``analysis/e11/report.csv``."""
+    shared = {}
+    with (root / "analysis" / "e6" / "cells.csv").open() as f:
+        for r in csv.DictReader(f):
+            if r["backbone"] == "gcn" and r["probe"] == "valsel":
+                shared[(r["dataset"], r["method"])] = float(r["mean"])
+    rows = []
+    for dataset in datasets or E11_DATASETS:
+        result = latest(root / "e11" / "probes" / dataset)
+        models, inputs, _ = split0_table(result, ["graphssl", "liblinear"])
+        default, _, _ = split0_table(result, ["graphssl"])
+        for objective in OBJECTIVES:
+            selection = json.loads(
+                (root / "e11" / "selection" / dataset / f"{objective}.json").read_text()
+            )
+            config = selection["config"]
+            per_seed: dict = {}
+            for path in sorted((root / "e11" / "final" / dataset / objective).glob("*/*.json")):
+                final = json.loads(path.read_text())
+                device = final["provenance"].get("device", "")
+                per_seed.update({s["seed"]: s for s in final["per_seed"] if s["seed"] < 5})
+            c00 = [
+                s["test_acc_linear"]
+                for path in (root / "e11" / "search" / dataset / objective / "c00").glob("*/*.json")
+                for s in json.loads(path.read_text())["per_seed"]
+                if s["seed"] == 100
+            ]
+            seeds = [s for s in sorted(models[("gcn", objective)]) if s < 5]
+            tuned = float(np.mean([models[("gcn", objective)][s] for s in seeds]))
+            tuned_default = float(np.mean([default[("gcn", objective)][s] for s in seeds]))
+            rows.append(
+                {
+                    "dataset": dataset, "objective": objective, "selected": selection["selected"],
+                    "hidden": config["hidden"], "layers": config["layers"],
+                    "norm": config["set"].get("encoder.norm_type", ""),
+                    "dropout": config["set"].get("encoder.drop", ""),
+                    "lr": config["lr"], "weight_decay": config["weight_decay"],
+                    "steps": config["epochs"], "device": device, "n_seeds": len(seeds),
+                    "run_seeds": len(per_seed), "tuned": round(tuned, 3),
+                    "tuned_default_probe": round(tuned_default, 3), "A2X": round(inputs[A2X], 3),
+                    "D": round(tuned - inputs[A2X], 3),
+                    "shared_e1": shared.get((dataset, objective), ""),
+                    "c00_seed100_default_probe": round(100 * c00[0], 3) if c00 else "",
+                    "lift_over_c00_default_probe": round(tuned_default - 100 * c00[0], 3) if c00 else "",
+                }
+            )  # fmt: skip
+    write_rows(root / "analysis" / "e11" / "report.csv", rows)
 
 
 def main() -> None:

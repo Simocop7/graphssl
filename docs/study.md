@@ -4,8 +4,9 @@ Graph self-supervised learning (SSL) methods are compared by the accuracy of a l
 fitted on frozen node embeddings, on the assumption that a difference in that number comes from
 the pretraining objective. GraphSSL is the instrument of a controlled study of that assumption:
 how much of a reported result is the objective, and how much is the encoder it was trained with,
-the classifier that scores it, the data split, the seed and the training settings? A paper is in
-preparation; this page summarizes the design and the findings.
+the classifier that scores it, the data split, the seed and the training settings? This page
+summarizes the design and findings, including the completed label-budget, heterophily and
+joint-tuning follow-ups. The portable extended manuscript is in `paper_arxiv/` in the repository.
 
 ## Design
 
@@ -41,11 +42,15 @@ preparation; this page summarizes the design and the findings.
 | E6 | reference without parameters | raw X, ÂX, Â²X and the first 256 principal components of Â²X, under the probes of E2, on every dataset; WikiCS, used nowhere else, as an out-of-sample test (E1 and E2 there) |
 | E7 | normalization statistics | every model of E1 on the six datasets and ogbn-arxiv evaluated with the statistics its batch-norm layers hold and with statistics recomputed from one pass over the graph |
 | E8 | input features | row-normalized instead of raw features; GCN, Cora, CiteSeer, PubMed, 5 seeds |
+| E9 | training labels | the saved models refit with 1, 2, 5, 10 and 20 labels per class, on the six datasets and WikiCS |
+| E10 | heterophilous graphs | Roman-empire, Amazon-ratings and Minesweeper: every objective and backbone, 10 seeds; the reference also includes [X, ÂX, Â²X] side by side |
+| E11 | joint tuning | GCN, six datasets: 16 random configurations per objective (width, depth, normalization, dropout, learning rate, weight decay, steps, augmentations, the objective's own hyperparameters) plus the shared protocol, chosen on validation, 5 final seeds |
 | M | — | label-free metrics of every saved model: CKA between models, effective rank, uniformity, smoothing |
 
-Seven analyses had their decision rules committed before the results they apply to: the label-free
+Ten analyses had their decision rules committed before the results they apply to: the label-free
 prediction test, the definitions summarizing the trajectories of E4, the rules of E3 and E5 on
-the Amazon and Coauthor graphs, the test of E6 on WikiCS, and the rules of E7 and E8. The rules are in `benchmarks/paper/PREREG.md`, verbatim.
+the Amazon and Coauthor graphs, the test of E6 on WikiCS, the rules of E7 and E8, and those of
+E9, E10 and E11. The rules are in `benchmarks/paper/PREREG.md`, verbatim.
 
 ## Representations resemble their backbone more than their objective
 
@@ -76,19 +81,19 @@ the Amazon and Coauthor graphs, the test of E6 on WikiCS, and the rules of E7 an
 
 ![CKA between models that share a backbone, an objective, or neither](https://raw.githubusercontent.com/Simocop7/graphssl/main/benchmarks/paper/figures/fig_cka.png)
 
-## With a GCN, training rarely beats averaging over the graph
+## A training gain does not establish a fixed-feature advantage
 
 ![Each GCN objective and the untrained GCN minus logistic regression on Â²X, per dataset](https://raw.githubusercontent.com/Simocop7/graphssl/main/benchmarks/paper/figures/fig_propagation.png)
 
-- **On the six datasets.** Logistic regression on Â²X, which has no parameters, is above the
-  average GCN objective by 0.6 to 5.5 points on five datasets and level with it on PubMed (−0.2,
-  interval −0.4 to 0.0), and 1.0 above on ogbn-arxiv. Over the three backbones, 16 of the 144
+- **On the six datasets.** A classifier on fixed features Â²X is above the
+  average GCN objective by 0.6 to 5.5 points on five datasets and close on PubMed (D = −0.17,
+  joint-seed 95% interval −0.48 to +0.17), and 1.0 above on ogbn-arxiv. Over the three backbones, 16 of the 144
   trained models are above it, ten of them on Coauthor CS and Amazon Photo.
-- **Under every check.** The average GCN objective stays below Â²X after tuning (E3: 0.7 to 2.7
-  points), with ten times the budget (E5: 0.6 to 2.5), with normalization statistics recomputed from
+- **Optimizer, budget and normalization checks.** The average GCN objective stays below Â²X after tuning the optimizer
+  and learning rate (E3: 0.7 to 2.7 points), with ten times the budget (E5: 0.6 to 2.5), with normalization statistics recomputed from
   the graph (E7: D moves by at most 0.1) and with row-normalized features (E8: 1.0, 5.0 and 0.3
   below on Cora, CiteSeer and PubMed); E7 and E8 have rules fixed before their runs. Without
-  GraphDINO it is level on PubMed (+0.2). A GCN trained on the labels does no better (2.8 below to
+  GraphDINO the difference on PubMed is +0.2 points. A GCN trained on the labels does no better (2.8 below to
   0.1 above), as SGC found with labels.
 - **Tested out of sample.** This comparison was made after the results of the six datasets were
   known, so it was tested on WikiCS, a seventh dataset with dense features, under a rule fixed
@@ -99,6 +104,37 @@ the Amazon and Coauthor graphs, the test of E6 on WikiCS, and the rules of E7 an
   probe reverses it, because it fits Â²X poorly (74.4%).
 - **Not on labels that neighbors share less often.** On the publication years of ogbn-arxiv the
   untrained GCN is 0.7 points above Â²X and every GCN objective 2.8 to 3.4 points above it.
+
+## Three follow-ups delimit the comparison
+
+![The average pretrained model minus the parameter-free reference under joint tuning, fewer labels and heterophilous graphs](https://raw.githubusercontent.com/Simocop7/graphssl/main/benchmarks/paper/figures/fig_stress_tests.png)
+
+The three follow-ups vary the training recipe, label budget and graph, with decision rules
+fixed before their runs. A graph favors pretraining under these rules when its objective-average
+advantage is at least one point with a 95% interval above zero. Aggregate rules count how
+many graphs meet that criterion; they do not turn smaller or uncertain differences into zero.
+
+- **Tuning each objective (E11).** A joint random search per objective, chosen on validation alone,
+  moves the average GCN objective toward Â²X on every dataset. It reduces the gap on Cora and
+  Coauthor CS to 0.01 points, with intervals spanning zero, and crosses it only on PubMed, by 1.35 points (interval
+  1.26 to 1.44), with seven of eight objectives above. CiteSeer stays 2.4 points below. One dataset
+  of six: by the rule, the comparison holds for the shared protocol and PubMed is named as the
+  exception. Individual tuned objectives exceed the reference on five of six graphs; the best
+  observed margins of 1.7 points on Cora and 3.0 on PubMed are descriptive test maxima, not
+  results of an objective selected on validation. The search lifts the weakest objectives most (GraphDINO on Cora +5.4 points, GraphCL
+  +1.6).
+- **Fewer labels (E9).** With one label per class Cora favors pretraining by 8.7 points and Coauthor
+  CS by 2.0, but no budget from 1 to 20 labels per class reaches the four of seven graphs the rule
+  required. This aggregate result does not negate those dataset-specific advantages, and it is not an equivalence test.
+- **Heterophily benchmarks (E10).** On Roman-empire, Â²X falls to 44.8%, 20 points
+  below the raw features, so the reference is the best of X, Â²X and [X, ÂX, Â²X] on validation; a
+  linear probe on the side-by-side features reaches 76.0% there. No backbone's average objective is
+  ahead of the selected reference by a point on any of the three graphs. On Amazon-ratings
+  the selected features are Â²X; the other two select the concatenation. The Transformer on Minesweeper is
+  0.44 ROC-AUC points ahead (95% interval 0.40 to 0.47). This positive difference is below the prespecified one-point margin. Its untrained Transformer scores 90.3, above the pretrained mean of 89.8. Against Â²X alone only Roman-empire favors the GCN objectives (+1.4).
+  On these graphs the sign of the GIN's training gain depends on the normalization statistics:
+  −13.7 points on Roman-empire with the statistics the models hold, +10.3 with statistics recomputed
+  from the graph (E7's intervention).
 
 ## How the gain is measured changes its size
 
@@ -210,15 +246,18 @@ of experiments; they are not causal estimates.
 
 ## What this does not show
 
-- One untuned configuration per objective, and tuning beyond the optimizer and learning rate
-  (augmentations, width, depth) is not studied.
-- Node classification only, transductive, on graphs where neighbors tend to share labels, except
-  for the year labels of ogbn-arxiv.
+- One untuned configuration per objective in the main grid; the joint search (E11) tunes the GCN
+  only, with 16 random configurations per objective.
+- Node classification only, transductive, mostly on graphs where neighbors tend to share labels;
+  three heterophily benchmarks (E10) and the year labels of ogbn-arxiv extend the comparison.
+  Minesweeper has raw edge homophily 0.683 but adjusted homophily near zero because of class
+  imbalance. E10 focuses on fixed-feature references and includes descriptive normalization checks.
 - The probes of other codebases are re-implementations applied to GraphSSL's embeddings, not
   runs of those codebases' own pipelines.
 - The device is fixed within a dataset and experiment but differs between datasets.
-- The comparison with Â²X was made after the results of the six datasets were known; WikiCS is
-  its only out-of-sample test, E7 and E8 its only checks with rules fixed in advance.
+- The comparison with Â²X was made after the results of the six datasets were known; WikiCS and
+  the three heterophilous graphs are its out-of-sample tests, E7 to E11 its checks with rules fixed
+  in advance.
 - Every main table evaluates the untrained encoder with its initial normalization statistics, as
   the analyses fixed in advance were defined; E7 gives the same numbers with statistics from the
   graph.
@@ -229,7 +268,8 @@ Every number comes from the result files in `benchmarks/paper/`: one JSON per ru
 metrics, the exact model configuration, the git commit and the package versions. Training is
 driven by `benchmarks/paper_runs.sh` (Cora and CiteSeer) and `benchmarks/paper_v2.sh` (the other
 datasets, ogbn-arxiv, E3, probes and metrics; see their headers) and `benchmarks/paper_e6.sh`
-(E6: the input-feature rows, and training and scoring on WikiCS), and the analysis by:
+(E6: the input-feature rows, and training and scoring on WikiCS), `benchmarks/paper_e9.sh` (E9),
+`benchmarks/paper_e10.sh` (E10) and `benchmarks/e11_search.py` (E11), and the analysis by:
 
 ```bash
 P=benchmarks/paper
@@ -240,6 +280,9 @@ python benchmarks/analyze_e3.py           # E3: shared vs tuned, the decision ru
 python benchmarks/analyze_trajectories.py # E4
 python benchmarks/analyze_e5.py           # E5: training budget, the decision rule
 python benchmarks/analyze_propagation.py  # E6: the propagated features, the test on WikiCS
+python benchmarks/analyze_c10_edges.py e9   # E9, E10, E11: the rules fixed in advance
+python benchmarks/analyze_c10_edges.py e10
+python benchmarks/analyze_c10_edges.py e11
 python benchmarks/analyze_e7_e8.py        # E7, E8 and the checks of the comparison with Â²X
 python benchmarks/paper_figures_v2.py     # the figures on this page
 ```

@@ -242,7 +242,8 @@ def e7(out: Path, rng: np.random.Generator) -> dict:
                 }
             )
     cells_df = pd.DataFrame(cells)
-    cells_df.round(3).to_csv(out / "cells.csv", index=False)
+    # Keep full precision until the final table is typeset.
+    cells_df.to_csv(out / "cells.csv", index=False)
     meta_df = pd.DataFrame(rows)
     meta_df.round(4).to_csv(out / "untrained.csv", index=False)
 
@@ -657,6 +658,8 @@ def c10_checks(
 ) -> pd.DataFrame:
     out.mkdir(parents=True, exist_ok=True)
     e2 = load_probes(["probes"], SIX)
+    features = load_probes(["e6/probes"], SIX)
+    fixed = features.query('method == "A2X" and probe == "valsel"').set_index("dataset").test
     a2x = a2x_valsel()
     ref = pd.read_csv(P / "analysis" / "e6" / "reference.csv")
     ref = ref[ref.probe == "valsel"].set_index("dataset")
@@ -668,6 +671,12 @@ def c10_checks(
         per = {m: acc.xs(m, level="method").to_numpy() for m in OBJECTIVES}
         no_dino = {m: v for m, v in per.items() if m != "graphdino"}
         d_nd, lo_nd, hi_nd = bootstrap_d(no_dino, float(a2x[dataset]), rng)
+        # Retrospective paired sensitivity. Keep the original bootstrap stream intact.
+        matched = acc.unstack("method").loc[range(10), list(no_dino)]
+        if matched.isna().any().any():
+            raise ValueError(f"Incomplete seven-objective grid for {dataset}")
+        seed_d = matched.mean(axis=1).to_numpy() - fixed[dataset]
+        _, joint_lo, joint_hi = boot_mean(seed_d, np.random.default_rng(0))
         best = max(v.mean() for v in per.values()) - a2x[dataset]
         sup = (
             acc.xs("supervised_reg", level="method").mean() - a2x[dataset]
@@ -682,6 +691,8 @@ def c10_checks(
             "D_no_graphdino": d_nd,
             "D_no_graphdino_lo": lo_nd,
             "D_no_graphdino_hi": hi_nd,
+            "D_no_graphdino_joint_lo": joint_lo,
+            "D_no_graphdino_joint_hi": joint_hi,
             "best_objective": best,
             "supervised_std_recipe": float(sup),
         }
@@ -707,6 +718,16 @@ def c10_checks(
                 D_e7_graph_lo=r2.loc[dataset, "lo"],
                 D_e7_graph_hi=r2.loc[dataset, "hi"],
             )
+        e11 = P / "analysis" / "e11" / "cells.csv"
+        if e11.exists():  # E11's own analysis (analyze_c10_edges.py), the rule's row
+            r11 = pd.read_csv(e11)
+            r11 = r11[r11.rule & (r11.dataset == dataset)]
+            if len(r11):
+                row.update(
+                    D_e11=float(r11.D.iloc[0]),
+                    D_e11_lo=float(r11.lo.iloc[0]),
+                    D_e11_hi=float(r11.hi.iloc[0]),
+                )
         if not e8df.empty and dataset in set(e8df.dataset):
             r8 = e8df.set_index("dataset")
             row.update(
@@ -740,6 +761,7 @@ def c10_table(df: pd.DataFrame, path: Path) -> None:
         ("Row-normalized $X$ (E8)", "D_e8_rownorm", "D_e8_rownorm_lo", "D_e8_rownorm_hi"),
         ("Tuned (E3)", "D_e3_tuned", "D_e3_tuned_lo", "D_e3_tuned_hi"),
         ("3{,}000 steps (E5)", "D_e5_stop", "D_e5_stop_lo", "D_e5_stop_hi"),
+        ("Joint search (E11)", "D_e11", "D_e11_lo", "D_e11_hi"),
     ]
     cols = [c for c in cols if c[1] in df.columns]
     lines = [

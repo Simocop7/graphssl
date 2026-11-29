@@ -53,6 +53,9 @@ robust,"tau vs regularized, kNN: median, min","(0.79, 0.57)","(0.786, 0.571)",OK
 robust,tau between backbones over 18 pairs: range,"(0.21, 0.93)","(0.214, 0.929)",OK
 robust,Amazon Photo GCN vs Transformer,0.21,0.214,OK
 robust,Coauthor CS GCN vs GIN,0.29,0.286,OK
+robust,"linear, kNN and backbone comparison counts","(54.0, 18.0, 18.0)","(54.0, 18.0, 18.0)",OK
+robust,median agreement between backbones,0.57,0.571,OK
+robust,"BGRL and GraphCL accuracy on Cora, GCN then GIN","(81.3, 62.8, 82.2, 81.0)","(81.31, 62.83, 82.17, 81.04)",OK
 robust,backbone tau on Amazon/CS range,"(0.21, 0.71)","(0.214, 0.714)",OK
 robust,backbone tau on Cora/CiteSeer range,"(0.36, 0.86)","(0.357, 0.857)",OK
 scale,GCN regularized: min afgrl max graphmae,"(-5.6, 0.3)","(-5.6, 0.29)",OK
@@ -225,7 +228,7 @@ app,reruns GCN: mean |diff| range,"(0.59, 0.89)","(0.586, 0.89)",OK
 app,reruns GIN: mean |diff| range,"(1.63, 1.88)","(1.63, 1.879)",OK
 app,reruns: tau range,"(0.71, 1.0)","(0.714, 1.0)",OK
 setup,edge homophily year / subject labels,"(0.22, 0.65)","(0.218, 0.654)",OK
-scale,training labels: fifty times the largest other,50.0,49.6,OK
+scale,training labels: fifty times the largest of the six primary graphs,50.0,49.6,OK
 e6,"raw features Cora/CiteSeer/PubMed, our probe","(52.6, 47.5, 67.0)","(52.6, 47.5, 67.0)",OK
 e6,"raw features Cora/CiteSeer/PubMed, liblinear","(60.2, 62.4, 72.9)","(60.2, 62.4, 72.9)",OK
 backbone,"A2X minus raw features, six datasets (valsel)","(21.8, 9.9, 6.8, 9.6, 6.0, 0.9)","(21.8, 9.9, 6.8, 9.6, 6.03, 0.94)",OK
@@ -270,6 +273,121 @@ figures,CoauthorCS: paired gain and both seed-block intervals in baseline figure
 figures,WikiCS: paired gain and both seed-block intervals in baseline figure,"(0.621, 0.407, 0.841, -0.891, -0.748)","(0.6215, 0.4075, 0.8406, -0.8915, -0.748)",OK
 figures,ogbn-arxiv: paired gain and both seed-block intervals in baseline figure,"(-1.012, -1.076, -0.934, -1.059, -1.013)","(-1.0116, -1.0758, -0.9338, -1.0593, -1.0128)",OK
 figures,arxiv-year: paired gain and both seed-block intervals in baseline figure,"(2.382, 2.232, 2.566, 3.048, 3.209)","(2.3818, 2.2325, 2.5661, 3.048, 3.2089)",OK
+e6,Cora: all seven printed probe-sensitivity entries,1.0,1.0,OK
+e6,Cora: default-probe contrast and joint interval,"(8.536, 8.229, 8.853)","(8.5363, 8.2287, 8.8525)",OK
+e9,"Cora, standard, K=1: paired mean and interval","(8.729, 5.308, 12.2)","(8.7288, 5.3084, 12.2001)",OK
+e9,"Cora, standard, K=2: paired mean and interval","(1.094, -1.748, 3.68)","(1.0937, -1.7476, 3.6803)",OK
+e9,"Cora, standard, K=5: paired mean and interval","(-1.787, -2.948, -0.48)","(-1.7875, -2.9475, -0.4799)",OK
+e9,"Cora, standard, K=10: paired mean and interval","(-1.457, -1.904, -0.914)","(-1.4575, -1.9038, -0.9137)",OK
+e9,"Cora, standard, K=20: paired mean and interval","(-1.241, -1.959, -0.417)","(-1.2413, -1.9588, -0.4175)",OK
+e9,"Cora, small, K=1: paired mean and interval","(10.099, 4.287, 17.129)","(10.0988, 4.2865, 17.1294)",OK
+e9,"Cora, small, K=2: paired mean and interval","(4.536, 0.507, 8.031)","(4.5363, 0.5067, 8.0314)",OK
+e9,"Cora, small, K=5: paired mean and interval","(-1.524, -3.363, 1.028)","(-1.5237, -3.3626, 1.0276)",OK
+e9,"Cora, small, K=10: paired mean and interval","(-0.676, -2.666, 1.918)","(-0.6762, -2.6662, 1.9178)",OK
+e9,"Cora, small, K=20: paired mean and interval","(-0.74, -2.558, 1.27)","(-0.74, -2.5576, 1.2702)",OK
+e9,Cora: printed effects and threshold markings,1.0,1.0,OK
+e6,CiteSeer: all seven printed probe-sensitivity entries,1.0,1.0,OK
+e6,CiteSeer: default-probe contrast and joint interval,"(19.526, 19.091, 19.975)","(19.5263, 19.0913, 19.975)",OK
+e9,"CiteSeer, standard, K=1: paired mean and interval","(-2.648, -4.665, -0.333)","(-2.6475, -4.6653, -0.3334)",OK
+e9,"CiteSeer, standard, K=2: paired mean and interval","(-3.184, -5.176, -1.399)","(-3.1838, -5.1764, -1.3987)",OK
+e9,"CiteSeer, standard, K=5: paired mean and interval","(-6.975, -7.92, -6.002)","(-6.975, -7.9202, -6.0025)",OK
+e9,"CiteSeer, standard, K=10: paired mean and interval","(-6.83, -7.536, -6.059)","(-6.83, -7.5363, -6.0587)",OK
+e9,"CiteSeer, standard, K=20: paired mean and interval","(-5.946, -6.569, -5.184)","(-5.9462, -6.5689, -5.1844)",OK
+e9,"CiteSeer, small, K=1: paired mean and interval","(0.958, -4.241, 6.353)","(0.9575, -4.2413, 6.3526)",OK
+e9,"CiteSeer, small, K=2: paired mean and interval","(-1.771, -5.386, 2.811)","(-1.7712, -5.3864, 2.8107)",OK
+e9,"CiteSeer, small, K=5: paired mean and interval","(-6.114, -7.735, -4.547)","(-6.1138, -7.735, -4.5475)",OK
+e9,"CiteSeer, small, K=10: paired mean and interval","(-6.796, -8.694, -3.771)","(-6.7963, -8.6938, -3.771)",OK
+e9,"CiteSeer, small, K=20: paired mean and interval","(-6.213, -7.166, -5.129)","(-6.2125, -7.1663, -5.1285)",OK
+e9,CiteSeer: printed effects and threshold markings,1.0,1.0,OK
+e6,PubMed: all seven printed probe-sensitivity entries,1.0,1.0,OK
+e6,PubMed: default-probe contrast and joint interval,"(4.625, 4.358, 4.928)","(4.625, 4.3575, 4.9275)",OK
+e9,"PubMed, standard, K=1: paired mean and interval","(2.429, -1.49, 6.579)","(2.4288, -1.4898, 6.5791)",OK
+e9,"PubMed, standard, K=2: paired mean and interval","(1.715, -0.579, 4.385)","(1.715, -0.5785, 4.3851)",OK
+e9,"PubMed, standard, K=5: paired mean and interval","(1.17, -0.255, 2.5)","(1.17, -0.2552, 2.5002)",OK
+e9,"PubMed, standard, K=10: paired mean and interval","(1.152, -0.06, 2.456)","(1.1525, -0.06, 2.4562)",OK
+e9,"PubMed, standard, K=20: paired mean and interval","(1.229, 0.324, 2.206)","(1.2288, 0.3237, 2.2063)",OK
+e9,"PubMed, small, K=1: paired mean and interval","(0.687, -5.206, 6.229)","(0.6875, -5.2063, 6.2293)",OK
+e9,"PubMed, small, K=2: paired mean and interval","(1.345, -1.649, 4.833)","(1.345, -1.6493, 4.8334)",OK
+e9,"PubMed, small, K=5: paired mean and interval","(2.102, 0.741, 3.166)","(2.1025, 0.7412, 3.1664)",OK
+e9,"PubMed, small, K=10: paired mean and interval","(2.136, 0.706, 3.539)","(2.1362, 0.7059, 3.539)",OK
+e9,"PubMed, small, K=20: paired mean and interval","(1.668, 0.509, 2.922)","(1.6675, 0.5086, 2.9216)",OK
+e9,PubMed: printed effects and threshold markings,1.0,1.0,OK
+e6,AmazonComputers: all seven printed probe-sensitivity entries,1.0,1.0,OK
+e6,AmazonComputers: default-probe contrast and joint interval,"(-0.464, -0.551, -0.388)","(-0.4638, -0.5515, -0.3882)",OK
+e9,"AmazonComputers, standard, K=1: paired mean and interval","(-2.817, -5.486, -0.136)","(-2.8169, -5.4858, -0.1356)",OK
+e9,"AmazonComputers, standard, K=2: paired mean and interval","(0.215, -1.414, 1.993)","(0.2146, -1.4138, 1.9928)",OK
+e9,"AmazonComputers, standard, K=5: paired mean and interval","(-4.169, -6.001, -2.681)","(-4.1694, -6.001, -2.6806)",OK
+e9,"AmazonComputers, standard, K=10: paired mean and interval","(-2.851, -4.295, -1.865)","(-2.851, -4.2952, -1.8654)",OK
+e9,"AmazonComputers, standard, K=20: paired mean and interval","(-1.354, -1.93, -0.789)","(-1.3535, -1.9303, -0.7891)",OK
+e9,"AmazonComputers, small, K=1: paired mean and interval","(-0.642, -3.432, 2.434)","(-0.642, -3.4319, 2.4339)",OK
+e9,"AmazonComputers, small, K=2: paired mean and interval","(0.694, -1.716, 3.248)","(0.694, -1.7164, 3.2482)",OK
+e9,"AmazonComputers, small, K=5: paired mean and interval","(-4.705, -6.924, -3.082)","(-4.7053, -6.9237, -3.0819)",OK
+e9,"AmazonComputers, small, K=10: paired mean and interval","(-2.685, -4.482, -1.332)","(-2.6852, -4.4819, -1.3322)",OK
+e9,"AmazonComputers, small, K=20: paired mean and interval","(-2.011, -2.69, -1.349)","(-2.0109, -2.6896, -1.349)",OK
+e9,AmazonComputers: printed effects and threshold markings,1.0,1.0,OK
+e6,AmazonPhoto: all seven printed probe-sensitivity entries,1.0,1.0,OK
+e6,AmazonPhoto: default-probe contrast and joint interval,"(-1.007, -1.08, -0.939)","(-1.0074, -1.0801, -0.9393)",OK
+e9,"AmazonPhoto, standard, K=1: paired mean and interval","(-2.794, -6.51, 0.442)","(-2.7941, -6.5098, 0.4416)",OK
+e9,"AmazonPhoto, standard, K=2: paired mean and interval","(-2.229, -4.745, 0.724)","(-2.2286, -4.745, 0.7238)",OK
+e9,"AmazonPhoto, standard, K=5: paired mean and interval","(-2.21, -3.176, -1.265)","(-2.2096, -3.1762, -1.2651)",OK
+e9,"AmazonPhoto, standard, K=10: paired mean and interval","(-1.687, -2.169, -1.15)","(-1.6867, -2.1687, -1.1503)",OK
+e9,"AmazonPhoto, standard, K=20: paired mean and interval","(-0.997, -1.398, -0.586)","(-0.9967, -1.3977, -0.5864)",OK
+e9,"AmazonPhoto, small, K=1: paired mean and interval","(-0.035, -7.324, 7.227)","(-0.0353, -7.324, 7.2269)",OK
+e9,"AmazonPhoto, small, K=2: paired mean and interval","(-1.567, -6.462, 3.522)","(-1.5668, -6.4617, 3.5224)",OK
+e9,"AmazonPhoto, small, K=5: paired mean and interval","(-1.851, -3.814, 0.42)","(-1.8513, -3.8142, 0.4202)",OK
+e9,"AmazonPhoto, small, K=10: paired mean and interval","(-1.151, -2.186, -0.095)","(-1.1509, -2.1863, -0.0946)",OK
+e9,"AmazonPhoto, small, K=20: paired mean and interval","(-0.99, -1.4, -0.578)","(-0.9898, -1.3995, -0.5775)",OK
+e9,AmazonPhoto: printed effects and threshold markings,1.0,1.0,OK
+e6,CoauthorCS: all seven printed probe-sensitivity entries,1.0,1.0,OK
+e6,CoauthorCS: default-probe contrast and joint interval,"(-0.094, -0.13, -0.057)","(-0.0939, -0.1301, -0.0568)",OK
+e9,"CoauthorCS, standard, K=1: paired mean and interval","(2.04, 0.127, 3.888)","(2.0398, 0.1272, 3.8876)",OK
+e9,"CoauthorCS, standard, K=2: paired mean and interval","(1.702, 0.443, 3.101)","(1.7023, 0.4427, 3.1013)",OK
+e9,"CoauthorCS, standard, K=5: paired mean and interval","(-0.176, -0.409, 0.08)","(-0.1758, -0.4094, 0.0805)",OK
+e9,"CoauthorCS, standard, K=10: paired mean and interval","(-0.641, -0.804, -0.492)","(-0.6411, -0.8043, -0.4922)",OK
+e9,"CoauthorCS, standard, K=20: paired mean and interval","(-0.745, -0.866, -0.641)","(-0.7449, -0.8663, -0.641)",OK
+e9,"CoauthorCS, small, K=1: paired mean and interval","(4.768, 1.023, 8.676)","(4.7678, 1.0229, 8.6757)",OK
+e9,"CoauthorCS, small, K=2: paired mean and interval","(2.98, 0.281, 5.571)","(2.9796, 0.2807, 5.5713)",OK
+e9,"CoauthorCS, small, K=5: paired mean and interval","(1.291, 0.204, 2.488)","(1.2907, 0.2042, 2.4882)",OK
+e9,"CoauthorCS, small, K=10: paired mean and interval","(0.644, -0.455, 1.817)","(0.6435, -0.4552, 1.8172)",OK
+e9,"CoauthorCS, small, K=20: paired mean and interval","(-0.399, -0.959, 0.234)","(-0.3989, -0.9589, 0.2339)",OK
+e9,CoauthorCS: printed effects and threshold markings,1.0,1.0,OK
+e6,WikiCS: all seven printed probe-sensitivity entries,1.0,1.0,OK
+e6,WikiCS: default-probe contrast and joint interval,"(-0.59, -0.684, -0.494)","(-0.59, -0.6841, -0.4943)",OK
+e9,"WikiCS, standard, K=1: paired mean and interval","(-2.025, -3.979, -0.288)","(-2.025, -3.9785, -0.2876)",OK
+e9,"WikiCS, standard, K=2: paired mean and interval","(-2.283, -4.3, 0.328)","(-2.2826, -4.2996, 0.3281)",OK
+e9,"WikiCS, standard, K=5: paired mean and interval","(-3.59, -4.335, -2.711)","(-3.5903, -4.3354, -2.7113)",OK
+e9,"WikiCS, standard, K=10: paired mean and interval","(-2.974, -3.569, -2.368)","(-2.9744, -3.5691, -2.3683)",OK
+e9,"WikiCS, standard, K=20: paired mean and interval","(-2.063, -2.644, -1.462)","(-2.063, -2.6442, -1.4624)",OK
+e9,"WikiCS, small, K=1: paired mean and interval","(-0.377, -3.024, 2.423)","(-0.3767, -3.0238, 2.423)",OK
+e9,"WikiCS, small, K=2: paired mean and interval","(-2.406, -4.468, -0.495)","(-2.4055, -4.4681, -0.4954)",OK
+e9,"WikiCS, small, K=5: paired mean and interval","(-3.41, -5.31, -1.204)","(-3.4099, -5.3098, -1.2036)",OK
+e9,"WikiCS, small, K=10: paired mean and interval","(-3.685, -4.429, -2.907)","(-3.6846, -4.4286, -2.9065)",OK
+e9,"WikiCS, small, K=20: paired mean and interval","(-2.031, -2.801, -1.216)","(-2.031, -2.8013, -1.2159)",OK
+e9,WikiCS: printed effects and threshold markings,1.0,1.0,OK
+e9,standard counts by budget,"(2.0, 1.0, 0.0, 0.0, 1.0)","(2.0, 1.0, 0.0, 0.0, 1.0)",OK
+e9,small counts by budget,"(2.0, 2.0, 2.0, 1.0, 1.0)","(2.0, 2.0, 2.0, 1.0, 1.0)",OK
+e9,largest primary count and budgets passing the four-graph rule,"(2.0, 0.0)","(2.0, 0.0)",OK
+e6,single-probe pretrained GCN means differ by under half a point on six graphs,1.0,1.0,OK
+e5,coverage of the available selected GCN endpoints,7.0,7.0,OK
+e5,AmazonComputers graphcl: rescored selected endpoint,"(5.0, 89.7, 89.6, 89.7)","(5.0, 89.66, 89.61, 89.65)",OK
+e5,AmazonComputers bgrl: rescored selected endpoint,"(5.0, 89.4, 89.4, 89.4)","(5.0, 89.35, 89.37, 89.36)",OK
+e5,AmazonComputers afgrl: rescored selected endpoint,"(5.0, 88.5, 88.7, 88.7)","(5.0, 88.5, 88.73, 88.69)",OK
+e5,AmazonComputers vicreg: rescored selected endpoint,"(5.0, 89.2, 89.5, 89.5)","(5.0, 89.22, 89.5, 89.5)",OK
+e5,AmazonPhoto graphcl: rescored selected endpoint,"(5.0, 92.5, 93.0, 93.0)","(5.0, 92.55, 93.02, 93.02)",OK
+e5,AmazonPhoto vicreg: rescored selected endpoint,"(5.0, 92.7, 93.0, 92.9)","(5.0, 92.65, 92.95, 92.87)",OK
+e5,CoauthorCS dgi: rescored selected endpoint,"(5.0, 91.6, 92.2, 92.2)","(5.0, 91.63, 92.2, 92.2)",OK
+figures,Cora: six printed absolute accuracies and count above propagation,1.0,1.0,OK
+figures,CiteSeer: six printed absolute accuracies and count above propagation,1.0,1.0,OK
+figures,PubMed: six printed absolute accuracies and count above propagation,1.0,1.0,OK
+figures,AmazonComputers: six printed absolute accuracies and count above propagation,1.0,1.0,OK
+figures,AmazonPhoto: six printed absolute accuracies and count above propagation,1.0,1.0,OK
+figures,CoauthorCS: six printed absolute accuracies and count above propagation,1.0,1.0,OK
+figures,WikiCS: six printed absolute accuracies and count above propagation,1.0,1.0,OK
+graph,"Cora G, D and the reference gap in points","(6.85, -1.9, 8.75)","(6.849, -1.901, 8.75)",OK
+graph,"PubMed D and joint-seed interval, 8 objectives","(-0.17, -0.48, 0.17)","(-0.17, -0.485, 0.166)",OK
+graph,"PubMed D and joint-seed interval, 7 objectives","(0.24, -0.05, 0.54)","(0.24, -0.053, 0.543)",OK
+robust,distinct unordered five-versus-five partitions,126.0,126.0,OK
+robust,cross-backbone 95th percentile below lowest within mean from raw probes,15.0,15.0,OK
 robust,split-half tau within a backbone: range of means,"(0.77, 0.96)","(0.768, 0.962)",OK
 robust,backbone pairs below the seed ceiling (of 18),15.0,15.0,OK
 graph,D below A2X on the five datasets other than PubMed: range of -D,"(0.6, 5.5)","(0.56, 5.55)",OK
@@ -325,20 +443,53 @@ scale,"arxiv-year GCN: untrained ours running, graph; graph gains min, max, mean
 graph,arxiv-year: untrained GCN (graph statistics) minus A2X,2.8,2.83,OK
 e7,"arxiv device check (Mac GPU vs A2): ours max; adam100 mean, max","(0.6, 0.2, 4.4)","(0.6, 0.21, 4.36)",OK
 e7,"arxiv device check: ours mean, knn max","(0.03, 0.04)","(0.025, 0.043)",OK
+figures,four Cora labels on the opening accuracy plot,1.0,1.0,OK
+figures,Cora objective scores displayed for gcn,"(77.74, 82.17, 81.31, 79.27, 80.81, 81.9, 77.26, 79.83)","(77.74, 82.17, 81.31, 79.27, 80.81, 81.9, 77.26, 79.83)",OK
+figures,Cora objective scores displayed for gin,"(66.66, 81.04, 62.83, 70.36, 77.53, 79.15, 62.76, 74.33)","(66.66, 81.04, 62.83, 70.36, 77.53, 79.15, 62.76, 74.33)",OK
+robust,"BGRL ahead of AFGRL on Cora GCN, behind on GIN","(1.0, 0.0)","(1.0, 0.0)",OK
+figures,"Coauthor CS labeled endpoints, running, adam100","(82.3, 91.8)","(82.3, 91.84)",OK
+figures,"Coauthor CS labeled endpoints, running, graphssl","(90.7, 92.2)","(90.75, 92.23)",OK
+figures,"Coauthor CS labeled endpoints, graph, adam100","(90.1, 91.9)","(90.11, 91.86)",OK
+figures,"Coauthor CS labeled endpoints, graph, graphssl","(90.8, 92.2)","(90.75, 92.24)",OK
 figures,"probe discrepancy in all 18 cells, running","(-1.759, 0.73, -2.604, -7.111, -1.258, -4.043, 0.514, 11.6, -1.753, 5.717, 11.109, 0.683, 1.954, 4.23, 0.51, 8.064, 22.823, 2.945)","(-1.7595, 0.7301, -2.6037, -7.1114, -1.2581, -4.0434, 0.5139, 11.6004, -1.7528, 5.717, 11.1089, 0.6826, 1.9543, 4.2304, 0.5101, 8.0644, 22.8235, 2.9449)",OK
-figures,"ogbn-arxiv, gcn, running: task table","(69.176, 68.167, -1.009)","(69.1761, 68.1668, -1.0093)",OK
-figures,"ogbn-arxiv, gin, running: task table","(55.283, 59.988, 4.704)","(55.2833, 59.9876, 4.7044)",OK
-figures,"ogbn-arxiv, transformer, running: task table","(66.42, 64.063, -2.358)","(66.4205, 64.0628, -2.3576)",OK
-figures,"arxiv-year, gcn, running: task table","(39.757, 42.124, 2.367)","(39.7567, 42.124, 2.3673)",OK
-figures,"arxiv-year, gin, running: task table","(40.356, 39.678, -0.678)","(40.3559, 39.6781, -0.6778)",OK
-figures,"arxiv-year, transformer, running: task table","(38.484, 38.37, -0.114)","(38.4843, 38.3704, -0.1139)",OK
+figures,"ogbn-arxiv, gcn, running: task table","(69.17611360549927, 68.1668316324552, -1.0092819730440776)","(69.1761, 68.1668, -1.0093)",OK
+figures,"ogbn-arxiv, gin, running: task table","(55.2832822004954, 59.987637524803475, 4.704355324308078)","(55.2833, 59.9876, 4.7044)",OK
+figures,"ogbn-arxiv, transformer, running: task table","(66.42045378684998, 64.06283229589462, -2.357621490955353)","(66.4205, 64.0628, -2.3576)",OK
+figures,"arxiv-year, gcn, running: task table","(39.75670238335928, 42.124030490716294, 2.367328107357025)","(39.7567, 42.124, 2.3673)",OK
+figures,"arxiv-year, gin, running: task table","(40.35589098930359, 39.67806374033293, -0.6778272489706675)","(40.3559, 39.6781, -0.6778)",OK
+figures,"arxiv-year, transformer, running: task table","(38.484312097231545, 38.370438292622566, -0.1138738046089808)","(38.4843, 38.3704, -0.1139)",OK
 figures,"probe discrepancy in all 18 cells, graph","(0.024, -1.817, 0.798, -2.775, -1.145, -2.946, 0.639, -0.61, 1.985, -0.662, -1.106, 1.343, -0.016, 0.16, 1.004, 0.262, 2.192, 1.964)","(0.0239, -1.8166, 0.7981, -2.7754, -1.1454, -2.9457, 0.6389, -0.6103, 1.9847, -0.662, -1.1064, 1.3427, -0.0161, 0.1596, 1.0038, 0.2619, 2.1916, 1.9641)",OK
-figures,"ogbn-arxiv, gcn, graph: task table","(68.484, 68.79, 0.306)","(68.4841, 68.7904, 0.3063)",OK
-figures,"ogbn-arxiv, gin, graph: task table","(53.87, 62.462, 8.592)","(53.8698, 62.4619, 8.5921)",OK
-figures,"ogbn-arxiv, transformer, graph: task table","(66.012, 64.118, -1.895)","(66.0124, 64.1178, -1.8946)",OK
-figures,"arxiv-year, gcn, graph: task table","(41.824, 42.153, 0.33)","(41.8236, 42.1533, 0.3297)",OK
-figures,"arxiv-year, gin, graph: task table","(39.994, 39.801, -0.193)","(39.9937, 39.8007, -0.193)",OK
-figures,"arxiv-year, transformer, graph: task table","(38.065, 38.314, 0.25)","(38.0646, 38.3144, 0.2498)",OK
+figures,"ogbn-arxiv, gcn, graph: task table","(68.48411162694295, 68.79042113820712, 0.3063095112641653)","(68.4841, 68.7904, 0.3063)",OK
+figures,"ogbn-arxiv, gin, graph: task table","(53.869789838790894, 62.461936473846436, 8.592146635055542)","(53.8698, 62.4619, 8.5921)",OK
+figures,"ogbn-arxiv, transformer, graph: task table","(66.01238648096721, 64.11778405308723, -1.8946024278799691)","(66.0124, 64.1178, -1.8946)",OK
+figures,"arxiv-year, gcn, graph: task table","(41.82355006535848, 42.15326185027759, 0.329711784919103)","(41.8236, 42.1533, 0.3297)",OK
+figures,"arxiv-year, gin, graph: task table","(39.99370038509369, 39.800696447491646, -0.1930039376020431)","(39.9937, 39.8007, -0.193)",OK
+figures,"arxiv-year, transformer, graph: task table","(38.06464274724325, 38.31443637609482, 0.2497936288515726)","(38.0646, 38.3144, 0.2498)",OK
+probe,"Coauthor CS trained GCN accuracy, short and default before/after calibration","(91.8, 92.2, 91.9, 92.2)","(91.84, 92.23, 91.86, 92.24)",OK
+probe,Coauthor CS standardized short-probe untrained accuracy and three Adam control gains,"(89.2, 2.3, 1.0, 1.8)","(89.21, 2.28, 0.98, 1.79)",OK
+scale,"same Mac GPU, subject GCN short-probe untrained before/after calibration","(46.5, 67.9)","(46.52, 67.87)",OK
+scale,"published pretraining recipe, bgrl, validation and test","(72.31, 71.32)","(72.313, 71.323)",OK
+scale,"published pretraining recipe, random_init, validation and test","(70.23, 69.53)","(70.229, 69.529)",OK
+app,ablations/gcn_bn_momentum_0.01/PubMed/supervised__*.json: seed count and development accuracy,"(10.0, 49.7)","(10.0, 49.67)",OK
+app,results/PubMed/supervised__20261009T213043Z.json: seed count and development accuracy,"(10.0, 73.8)","(10.0, 73.84)",OK
+app,ablations/gcn_bn_momentum_0.01/Cora/dgi__*.json: seed count and development accuracy,"(10.0, 64.9)","(10.0, 64.87)",OK
+app,results/Cora/dgi__20261009T213748Z.json: seed count and development accuracy,"(10.0, 73.5)","(10.0, 73.51)",OK
+app,ablations/untrained_encoder/Cora/bgrl__20261009T023509Z.json: seed count and development accuracy,"(10.0, 60.3)","(10.0, 60.28)",OK
+app,ogbn_arxiv: untrained and final DGI kNN,"(53.3, 33.7)","(53.27, 33.72)",OK
+app,DGI development loss below 0.001 at epoch two,1.0,1.0,OK
+app,ogbn_arxiv_20261012: untrained and final DGI kNN,"(53.3, 52.9)","(53.29, 52.87)",OK
+e11,D_tuned on the six graphs,"(-0.01, -2.35, 1.35, -0.55, -0.34, -0.01)","(-0.01, -2.355, 1.348, -0.546, -0.335, -0.013)",OK
+e11,PubMed: tuned objectives above A^2X,7.0,7.0,OK
+e11,PubMed: depth chosen on validation and the difference from it,"(1.0, 2.8)","(1.0, 2.85)",OK
+e11,Cora: GraphDINO and GraphCL over the shared recipe,"(5.4, 1.6)","(5.4, 1.62)",OK
+e11,"selected configurations keeping batch norm, of all; GraphDINO's modal choice","(17.0, 48.0, 5.0, 6.0)","(17.0, 48.0, 5.0, 6.0)",OK
+e10,"Roman-empire: raw, A^2X and side-by-side features; Minesweeper side by side","(64.5, 44.8, 76.0, 89.4)","(64.49, 44.78, 76.01, 89.37)",OK
+e10,average objective minus R*: Transformer and GCN on Roman-empire and Minesweeper,"(-5.6, 0.4, -29.9, -18.2)","(-5.55, 0.44, -29.88, -18.22)",OK
+e10,Amazon-ratings: R* is A^2X; backbones trail it by 0.8 to 3.0,"(1.0, 0.8, 3.0)","(1.0, 0.82, 3.04)",OK
+e10,no backbone ahead of R* by one point on any graph,1.0,1.0,OK
+e10,Roman-empire: GCN objectives minus A^2X,1.4,1.36,OK
+e10,"Roman-empire GIN, our probe: trained and untrained, stored then graph statistics","(55.1, 68.8, 56.0, 45.6)","(55.07, 68.79, 55.96, 45.63)",OK
+e10,"Roman-empire GIN gain, stored and graph statistics","(-13.7, 10.3)","(-13.72, 10.33)",OK
 zinc,"graphcl: untrained mean, SD and trained mean MAE","(0.589, 0.011, 0.578)","(0.5891, 0.0114, 0.5779)",OK
 zinc,graphcl: distinct seeds and strictly lower/higher MAE than at initialization,"(10.0, 7.0, 3.0)","(10.0, 7.0, 3.0)",OK
 zinc,"graphdino: untrained mean, SD and trained mean MAE","(0.589, 0.011, 0.579)","(0.5891, 0.0114, 0.5787)",OK
