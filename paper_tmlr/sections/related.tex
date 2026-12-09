@@ -1,0 +1,45 @@
+\section{Relation to prior work}
+\label{sec:related}
+
+\paragraph{What an encoder can do before pretraining.}
+Simplified graph convolution showed that a linear classifier on propagated features can match
+a supervised GCN on citation networks \citep{wu2019sgc,nt2019revisiting}. Random encoders also
+provide competitive features in some SSL settings. DGI and BGRL report untrained baselines
+\citep{velickovic2019dgi,thakoor2022bgrl}. On Coauthor CS, the FastGCL study reports 93.14\% for an untrained GCN and 93.17\% for an untrained SGC, alongside the published BGRL score of 93.31\% \citep[Table~1]{wang2022fastgcl}. In molecular
+tasks, an untrained GINE can be competitive with GraphCL at small sample sizes
+\citep{khanna2025untrained}. \citet{trivedi2022augmentations} examine the role of graph augmentations, and
+\citet{guo2023architecture} show how the architecture and normalization affect the behavior
+of contrastive objectives. On PPI, \citet{thakoor2022bgrl} also found that switching from
+mean pooling to graph attention helped BGRL and hurt GRACE. GraphMAE later reports different
+PPI scores for BGRL and GRACE after fitting their classifiers to convergence rather than
+for a fixed number of epochs \citep[Appendix~A.1]{hou2022graphmae}.
+We examine the two reference comparisons together and perturb
+normalization statistics at fixed weights to locate a discrepancy in their evaluation.
+
+\paragraph{Comparing graph learning methods.}
+Prior work on supervised graph learning has documented sensitivity to data splits, baseline
+tuning and benchmark construction
+\citep{shchur2018pitfalls,errica2020fair,tonshoff2023gap,platonov2023heterophily,luo2024classic}.
+Similar concerns apply to unsupervised embeddings on graphs without node features
+\citep{gurukar2022illusion}. In graph SSL, PyGCL studies contrastive components with a fixed
+encoder \citep{zhu2021pygcl}, and \citet{ma2024gcleval} show how hyperparameters and downstream
+tasks affect method rankings. GraphFM evaluates the same representations on node classification, link prediction and clustering
+\citep{xu2024graphfm}, and GSTBench studies transfer across graphs \citep{song2025gstbench}.
+Molecular pretraining benchmarks also find that gains depend on the evaluation setup
+\citep{sun2022pretraining,wang2022molgrapheval}. Our design crosses objectives with backbones,
+then changes the probe on each saved model. This lets us compare changes due to retraining
+with changes due solely to evaluation.
+
+\paragraph{Probing and sources of variation.}
+In vision, rankings of self-supervised pretext tasks can change across architectures
+\citep{kolesnikov2019revisiting}. Work on linear evaluation has examined task selection,
+regularization, feature scaling and the probe's generalization error
+\citep{goyal2019scaling,kornblith2019transfer,lee2023normalization,marks2024probing,dubois2023risk}.
+\citet{lee2023normalization} show that normalization before the probe stabilizes visual SSL
+scores across fitting hyperparameters. \citet{wu2021batchnorm} study inference statistics
+recomputed at fixed model weights and their differences from training-time moving averages.
+We do not introduce either mechanism. We use fixed-weight and global-rescaling controls to
+measure their unequal effects on pretrained and untrained graph encoders: a training gain
+requires two separate probe fits, and changing their difference can change its interpretation. We build on prior analyses of benchmark variance and reproducibility
+\citep{bouthillier2021variance,summers2021nondeterminism,pham2020variance} by estimating their
+effects on both the gain and the ordering of objectives.

@@ -8,27 +8,27 @@ fig_teaser       raw features, untrained encoder and the objectives, per dataset
 fig_cka          CKA grouping (same backbone / same objective / neither) and the variance shares
                  of the representation metrics
 fig_probes       gain over the untrained encoder per objective under each probe, four GCN cells
-fig_tau          Kendall tau between method rankings when one factor changes
 fig_shares       share of variance of accuracy and gain per factor, per dataset
 fig_propagation  each GCN objective and the untrained GCN minus logistic regression on A^2X, per
                  label set, with D and its interval (analysis/e6)
 fig_probe_scatter  average gain under the 100-step probe against the regularized probe, one point
                  per dataset and backbone
-fig_rankings     rank of each objective under each backbone, per dataset
 fig_gcn_baselines  paired training gain and difference from fixed propagation
 fig_stress_tests  the propagation comparison under joint tuning (E11), label budgets (E9) and
                  heterophily benchmarks (E10), with separate panel scales
 fig_probe_calibration  the change in probe discrepancy for each dataset and backbone
-fig_cora_references  the two Cora pipelines on one absolute accuracy scale
 fig_calibration_example  untrained and pretrained accuracy through the BatchNorm intervention
 fig_rank_transfer  Cora objective accuracies and all-seed rank agreement
 fig_rank_seed_control  split-half variation for the three architecture pairs
 tab_e10.tex, tab_e11.tex, tab_e11_configs.tex  heterophilous graphs and joint tuning (appendix)
 tab_arxiv_tasks.tex  subject and year gains before and after normalization recalibration
+fig_e12, tab_e12_published.tex, tab_e12_calibration.tex, tab_e12_official.tex  published results
+                 and the official code against A^2X (E12, analysis/e12/results.json)
+fig_cora_line, fig_scoreboard, fig_measurement  Figures 1-3 of the main text
 tab_datasets.tex, tab_main_v2.tex, tab_probe_gains.tex, tab_e3.tex, tab_predict_v2.tex,
 tab_arxiv.tex    LaTeX tables for paper_tmlr/ (tab_arxiv only once its probe files exist)
 
-The v1 figures and the docs tables stay in paper_figures.py. Usage::
+paper_figures.py holds the shared names and the reruns table of the appendix. Usage::
 
     python benchmarks/paper_figures_v2.py --analysis benchmarks/paper/analysis \\
         --probes benchmarks/paper/probes --out benchmarks/paper/figures
@@ -306,63 +306,6 @@ def fig_probes(analysis: Path, out: Path) -> None:
     save(fig, out / "fig_probes")
 
 
-def tau_groups(analysis: Path) -> list[tuple[str, pd.DataFrame]]:
-    """(label, rows with tau, tau_lo, tau_hi) for each factor that changes. The six datasets of
-    E1 only, as in every other figure: ogbn-arxiv (3 seeds, mini-batch) is reported in its own
-    section."""
-    k = pd.read_csv(analysis / "kendall_tau.csv")
-    k = k[k.dataset.isin(DATASETS)]
-    vs_ref = k[k.comparison.str.endswith(f" vs {REFERENCE}")]
-    linear = vs_ref[~vs_ref.comparison.str.startswith("knn")]
-    knn = vs_ref[vs_ref.comparison.str.startswith("knn")]
-    backbone = k[(k.within == REFERENCE) & k.comparison.str.contains(" vs ")
-                 & ~k.comparison.str.endswith(REFERENCE)]  # fmt: skip
-    e3 = pd.read_csv(analysis / "e3" / "ranking.csv")
-    e4 = pd.read_csv(analysis / "trajectories" / "early_stop_tau.csv")
-    reruns = pd.read_csv(analysis / "reruns_summary.csv")
-    reruns = reruns[reruns.metric == "linear"].rename(columns={"kendall tau of means": "tau"})
-    reruns = reruns.assign(tau_lo=np.nan, tau_hi=np.nan)
-    return [
-        ("Probe: other linear probes vs regularized", linear),
-        ("Probe: kNN vs regularized", knn),
-        ("Optimizer and learning rate: tuned vs shared", e3),
-        ("Stopping: best-val. step vs 300, shared cell", e4[e4.cell == "adamw_lr5e-4"]),
-        ("Stopping: best-val. step vs 300, AdamW 1e-2", e4[e4.cell == "adamw_lr1e-2"]),
-        ("Machine: laptop CPU vs A2 GPU, same seeds", reruns),
-        ("Backbone: each pair of backbones", backbone),
-    ]
-
-
-def fig_tau(analysis: Path, out: Path) -> None:
-    groups = tau_groups(analysis)
-    fig, ax = plt.subplots(figsize=(6.8, 2.9))
-    rng = np.random.default_rng(0)
-    ys = np.arange(len(groups))[::-1]
-    for y, (_, rows) in zip(ys, groups, strict=True):
-        tau = rows.tau.to_numpy(dtype=float)
-        jitter = rng.uniform(-0.22, 0.22, size=len(tau))
-        small = len(tau) <= 18
-        if small:
-            for lo, hi, j in zip(rows.tau_lo, rows.tau_hi, jitter, strict=True):
-                if np.isfinite(lo):
-                    ax.plot([lo, hi], [y + j, y + j], color=SERIES[0], lw=0.7, alpha=0.45)
-        ax.plot(tau, y + jitter, "o", ms=3.4 if small else 2.6, color=SERIES[0], mec="white",
-                mew=0.4, alpha=0.9 if small else 0.6)  # fmt: skip
-        med = float(np.median(tau))
-        ax.plot([med, med], [y - 0.34, y + 0.34], color=INK, lw=1.6)
-        ax.text(1.04, y, f"median {med:.2f}  (n = {len(tau)})", va="center", fontsize=6.8,
-                color=INK_2, transform=ax.get_yaxis_transform())  # fmt: skip
-    ax.set_yticks(ys, [label for label, _ in groups])
-    # never clip a point or an interval: the axis starts at -0.3 or below the lowest of them
-    lowest = min(np.nanmin(rows[["tau", "tau_lo"]].to_numpy(dtype=float)) for _, rows in groups)
-    ax.set_xlim(min(-0.3, lowest - 0.05), 1.02)
-    ax.axvline(0, color=MUTED, lw=0.6)
-    ax.set_xlabel("Kendall's τ between the two rankings of the objectives")
-    ax.grid(axis="y", visible=False)
-    fig.tight_layout()
-    save(fig, out / "fig_tau")
-
-
 SSL_ONLY = list(METHODS_V2)  # the eight objectives, no untrained or supervised rows
 # Groups by how each comparison was made: seen after the six datasets' results; the test fixed in
 # advance (E6); computed after that rule was fixed but outside it (ogbn-arxiv and its year labels).
@@ -505,78 +448,6 @@ def fig_probe_scatter(analysis: Path, out: Path) -> None:
     save(fig, out / "fig_probe_scatter")
 
 
-def fig_rankings(analysis: Path, out: Path) -> None:
-    """Rank of each objective (1 = best mean accuracy, regularized probe) under each backbone,
-    one panel per dataset; a line follows one objective across the backbones."""
-    cells = reference_cells(analysis)
-    cells = cells[cells.method.isin(SSL_ONLY)]
-    fig, axes = plt.subplots(2, 3, figsize=(6.8, 4.1))
-    n = len(SSL_ONLY)
-    for ax, d in zip(axes.flat, DATASETS, strict=True):
-        g = cells[cells.dataset == d]
-        rank = {b: g[g.backbone == b].set_index("method").acc.rank(ascending=False)
-                for b in BACKBONES}  # fmt: skip
-        for m in SSL_ONLY:
-            ys = [rank[b][m] for b in BACKBONES]
-            shape, scale = marker(m)
-            ax.plot(range(len(BACKBONES)), ys, color=color(m), lw=1.1, alpha=0.85, zorder=2)
-            ax.plot(range(len(BACKBONES)), ys, shape, ms=4.2 * scale, color=color(m),
-                    mec="white", mew=0.5, ls="", zorder=3)  # fmt: skip
-        ax.set_xticks(range(len(BACKBONES)), [BACKBONE_NAMES[b] for b in BACKBONES])
-        ax.set_xlim(-0.25, len(BACKBONES) - 0.75)
-        ax.set_ylim(n + 0.6, 0.4)
-        ax.set_yticks(range(1, n + 1))
-        ax.grid(axis="x", visible=False)
-        ax.set_title(DATASET_NAMES[d], color=INK, fontsize=8.5, fontweight="bold")
-    for ax in axes[:, 0]:
-        ax.set_ylabel("Rank (1 = best)")
-    legend_below(fig, [objective_handle(m) for m in SSL_ONLY], [NAMES[m] for m in SSL_ONLY],
-                 ncol=len(SSL_ONLY))  # fmt: skip
-    fig.tight_layout(rect=(0, 0.06, 1, 1))
-    save(fig, out / "fig_rankings")
-
-
-def fig_cora_references(analysis: Path, out: Path) -> None:
-    """Put each step of the opening example on the same accuracy scale."""
-    refs = pd.read_csv(analysis / "e6" / "reference.csv")
-    row = refs[(refs.dataset == "Cora") & (refs.probe == "valsel")].iloc[0]
-    fig, ax = plt.subplots(figsize=(6.9, 1.75))
-    for y, start, end, left, right, col in [
-        (1, row.raw, row.A2X, "Words alone", "After two rounds of propagation", INK),
-        (0, row.untrained_gcn, row.gcn_mean, "At initialization", "After pretraining", SERIES[0]),
-    ]:
-        ax.plot([start, end], [y, y], color=col, lw=1.8)
-        ax.plot(start, y, "o", mfc="white", mec=col, ms=6)
-        ax.plot(end, y, "s", color=col, ms=5.5)
-        for x, name, align in [
-            (start, left, "left" if y else "right"),
-            (end, right, "right" if y else "center"),
-        ]:
-            ax.annotate(
-                f"{name}  {x:.1f}%",
-                (x, y),
-                xytext=(0, 7),
-                textcoords="offset points",
-                ha=align,
-                fontsize=8.5,
-                color=col,
-            )
-    ax.vlines(row.A2X, -0.32, 0.95, colors=MUTED, linestyles=":", lw=0.9)
-    ax.set(
-        xlim=(58, 85),
-        ylim=(-0.36, 1.47),
-        xticks=[60, 65, 70, 75, 80, 85],
-        yticks=[1, 0],
-        yticklabels=["Fixed features", "GCN encoder"],
-        xlabel="Cora topic classification · test accuracy (%)",
-    )
-    ax.grid(axis="y", visible=False)
-    ax.tick_params(axis="y", length=0, pad=8)
-    ax.spines["left"].set_visible(False)
-    fig.tight_layout()
-    save(fig, out / "fig_cora_references")
-
-
 def fig_calibration_example(analysis: Path, out: Path) -> None:
     """Follow each endpoint through the intervention, with the probe held fixed."""
     table = pd.read_csv(analysis / "e7" / "cells.csv")
@@ -640,13 +511,15 @@ def fig_calibration_example(analysis: Path, out: Path) -> None:
         ax.plot([0, 1], [row.running, row.graph], color=MUTED, lw=0.7, alpha=0.7, marker="o", ms=2)
     values = paired[["running", "graph"]].mean().to_numpy()
     ax.plot([0, 1], values, color=SERIES[0], lw=2.2, marker="D", ms=4.5)
+    # The right label goes past the last point, where no setting's line runs.
     for x, y in enumerate(values):
         ax.annotate(
             f"Mean {y:.1f}",
             (x, y),
-            xytext=(-3 if x else 3, 7),
+            xytext=(6, 0) if x else (3, 7),
             textcoords="offset points",
-            ha="right" if x else "left",
+            ha="left",
+            va="center" if x else "baseline",
             fontsize=8,
             color=SERIES[0],
         )
@@ -654,7 +527,7 @@ def fig_calibration_example(analysis: Path, out: Path) -> None:
     ax.set(
         xticks=[0, 1],
         xticklabels=["Stored", "Graph"],
-        xlim=(-0.15, 1.15),
+        xlim=(-0.15, 1.55),
         ylabel="Short minus regularized gain (points)",
     )
     ax.set_title("Nine dataset–backbone settings", fontsize=8, fontweight="bold", loc="left")
@@ -746,47 +619,212 @@ def fig_gcn_baselines(analysis: Path, out: Path) -> None:
     save(fig, out / "fig_gcn_baselines")
 
 
-def fig_calibration_short(analysis: Path, out: Path) -> None:
-    """A legible single-column version of the fixed-weight intervention."""
-    cells = pd.read_csv(analysis / "e7" / "cells.csv")
-    rows = cells[
-        (cells.dataset == "CoauthorCS") & (cells.backbone == "gcn") & (cells.probe == "adam100")
-    ].set_index("condition")
-    fig, ax = plt.subplots(figsize=(3.25, 1.65), layout="constrained")
-    for column, label, col, marker, dy in [
-        ("objectives", "Pretrained", SERIES[0], "s", 5),
-        ("untrained", "Untrained", INK, "o", -11),
+def _minus(x: float, digits: int = 1) -> str:
+    """+1.3 / −0.5 with a typographic minus; 0.0 when it rounds to zero."""
+    if round(abs(x), digits) == 0:
+        return f"{0:.{digits}f}"
+    return f"{x:+.{digits}f}".replace("-", "−")
+
+
+def fig_cora_line(analysis: Path, out: Path) -> None:
+    """Figure 1: the four representations of Cora on one accuracy line (E6, valsel probe)."""
+    ref = pd.read_csv(analysis / "e6" / "reference.csv")
+    cora = ref[(ref.probe == "valsel") & (ref.dataset == "Cora")].iloc[0]
+    x, p, u, t = (float(cora[k]) for k in ["raw", "A2X", "untrained_gcn", "gcn_mean"])
+    blue, orange = SERIES[0], SERIES[1]
+    fig, ax = plt.subplots(figsize=(6.9, 2.15))
+    ax.set(xlim=(56.5, 88.5), ylim=(-1.62, 0.95))
+    ax.axhline(0, color=MUTED, lw=1, zorder=1)
+    for v in range(60, 86, 5):
+        ax.plot([v, v], [-0.05, 0.05], color=MUTED, lw=1)
+        ax.text(v, -0.12, f"{v}%", ha="center", va="top", fontsize=8, color=INK_2)
+    # Fixed features above the line (no encoder), encoders below it.
+    for v, name, ha, col in [
+        (x, r"Raw features $X$", "center", INK_2),
+        (p, r"Propagated features $\hat A{}^2X$", "right", INK),
     ]:
-        values = rows.loc[["running", "graph"], column].to_numpy()
-        ax.plot(
-            [0, 1],
-            values,
-            marker=marker,
-            color=col,
-            lw=1.6,
-            ms=4,
-            mfc="white" if column == "untrained" else col,
-        )
-        for x, value in enumerate(values):
-            ax.annotate(
-                f"{label + ' ' if x == 0 else ''}{value:.1f}",
-                (x, value),
-                xytext=(0, dy),
-                textcoords="offset points",
-                ha="left" if x == 0 else "right",
-                fontsize=7,
-                color=col,
-            )
-    ax.set(
-        xticks=[0, 1],
-        xticklabels=["Stored statistics", "Recomputed on graph"],
-        yticks=[80, 85, 90, 95],
-        ylim=(80, 95),
-        xlim=(-0.08, 1.08),
-        ylabel="Test accuracy (%)",
+        ax.plot(v, 0, "s", ms=8, color=col, zorder=3)
+        dx = 0.45 if ha == "right" else 0
+        ax.text(v + dx, 0.62, f"{name}  {v:.1f}", ha=ha, va="center", fontsize=9, color=INK,
+                fontweight="bold")  # fmt: skip
+        ax.text(v + dx, 0.36, "nothing trained", ha=ha, va="center", fontsize=8, color=INK_2)
+    for v, name, sub, ha, face in [
+        (u, "Untrained GCN", "random weights", "right", "white"),
+        (t, "Pretrained GCN", "mean of 8 objectives", "left", blue),
+    ]:
+        ax.plot(v, 0, "o", ms=8, mfc=face, mec=blue, mew=1.6, zorder=3)
+        dx = 0.45 if ha == "right" else -0.45
+        ax.text(v + dx, -0.5, f"{name}  {v:.1f}", ha=ha, va="center", fontsize=9, color=INK,
+                fontweight="bold")  # fmt: skip
+        ax.text(v + dx, -0.76, sub, ha=ha, va="center", fontsize=8, color=INK_2)
+    arrow = {"arrowstyle": "-|>", "lw": 1.4, "mutation_scale": 9, "shrinkA": 4, "shrinkB": 4}
+    ax.annotate("", xy=(t, -1.12), xytext=(u, -1.12), arrowprops={**arrow, "color": blue})
+    ax.text((u + t) / 2, -1.4, f"training gain {_minus(float(cora.gain), 2)}", ha="center",
+            fontsize=9, color=INK)  # fmt: skip
+    ax.annotate("", xy=(t, -1.12), xytext=(p, -1.12), arrowprops={**arrow, "color": orange})
+    ax.text(p + 0.4, -1.12, f"{_minus(float(cora.D), 2)} against propagated features",
+            ha="left", va="center", fontsize=9, color=INK)  # fmt: skip
+    ax.axis("off")
+    fig.tight_layout(pad=0.2)
+    save(fig, out / "fig_cora_line")
+
+
+SCOREBOARD = [*DATASETS, "WikiCS"]
+SCOREBOARD_HEAD = ["Cora", "CiteSeer", "PubMed", "Amazon\nComputers", "Amazon\nPhoto",
+                   "Coauthor\nCS", "WikiCS\n(new)"]  # fmt: skip
+
+
+def scoreboard_rows(analysis: Path) -> list[tuple[str, list[tuple[str, dict]]]]:
+    """(group title, [(row label, {dataset: (value, ahead)})]) for Figure 2. A cell is "ahead"
+    when the difference is at least one point and its 95% interval lies above zero."""
+
+    def row(df: pd.DataFrame, value: str, lo: str) -> dict:
+        return {d: (float(df.at[d, value]), bool(df.at[d, value] >= 1 and df.at[d, lo] > 0))
+                for d in SCOREBOARD if d in df.index}  # fmt: skip
+
+    e6 = pd.read_csv(analysis / "e6" / "reference.csv")
+    e6 = e6[e6.probe == "valsel"].set_index("dataset")
+    tuned = pd.read_csv(analysis / "e11" / "cells.csv")
+    tuned = tuned[tuned.rule].set_index("dataset")
+    selected = pd.read_csv(analysis / "attribution" / "selected_pipeline.csv").set_index("dataset")
+    budgets = pd.read_csv(analysis / "e9" / "cells.csv")
+    one = budgets[(budgets.backbone == "gcn") & (budgets.reference == "propagated A^2X")
+                  & (budgets.val == "standard") & (budgets.k == 1)].set_index("dataset")  # fmt: skip
+    challenges = [
+        ("each objective tuned", row(tuned, "D", "lo")),
+        ("best tuned objective (on validation)", row(selected, "D", "lo")),
+        ("only 1 label per class", row(one, "D", "lo")),
+    ]
+    e13 = analysis / "e13" / "cells.csv"
+    if e13.exists():
+        splits = pd.read_csv(e13).set_index("dataset")
+        challenges.append(("ten random splits", row(splits, "D", "lo")))
+    return [
+        ("Shared recipe, mean of 8 objectives", [
+            ("vs its untrained start", row(e6, "gain", "gain_lo")),
+            ("vs propagated features", row(e6, "D", "D_block_lo")),
+        ]),
+        ("Four challenges, vs propagated features", challenges),
+    ]  # fmt: skip
+
+
+def fig_scoreboard(analysis: Path, out: Path) -> None:
+    """Figure 2: every comparison of the GCN with a baseline, one row each, one column per graph."""
+    import matplotlib.colors as mcolors
+
+    groups = scoreboard_rows(analysis)
+    blue, orange = SERIES[0], SERIES[1]
+    cmap = mcolors.LinearSegmentedColormap.from_list("d", [orange, "#f2f1ec", blue])
+    norm = mcolors.TwoSlopeNorm(vmin=-6, vcenter=0, vmax=6)
+    n_rows = sum(len(rows) for _, rows in groups) + len(groups)
+    fig, ax = plt.subplots(figsize=(6.9, 0.25 * n_rows + 1.1))
+    y, labels = 0, []
+    for title, rows in groups:
+        ax.text(-0.52, y + 0.1, title, transform=ax.get_yaxis_transform(), ha="left",
+                va="center", fontsize=9, fontweight="bold")  # fmt: skip
+        y += 1
+        for name, cells in rows:
+            labels.append((y, name))
+            for j, d in enumerate(SCOREBOARD):
+                if d not in cells:
+                    ax.text(j, y, "not tuned", ha="center", va="center", color=MUTED, fontsize=7.5)
+                    continue
+                v, ahead = cells[d]
+                ax.add_patch(plt.Rectangle((j - 0.47, y - 0.42), 0.94, 0.84, fc=cmap(norm(v)),
+                                           ec=INK if ahead else "none", lw=1.3))  # fmt: skip
+                ax.text(j, y, _minus(v), ha="center", va="center", fontsize=8.5,
+                        color="white" if abs(v) > 3.5 else INK,
+                        fontweight="bold" if ahead else "normal")  # fmt: skip
+            y += 1
+    ax.set_yticks([yy for yy, _ in labels], [n for _, n in labels], fontsize=8)
+    ax.set_xticks(range(len(SCOREBOARD)), SCOREBOARD_HEAD, fontsize=7.5)
+    ax.xaxis.tick_top()
+    ax.set(xlim=(-0.5, len(SCOREBOARD) - 0.5), ylim=(y - 0.5, -0.6))
+    ax.tick_params(length=0)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    ax.grid(False)
+    ax.text(-0.52, y + 0.1, "Pretrained minus baseline, in accuracy points. Blue: pretraining "
+            "ahead; orange: behind.\nOutlined: ahead by at least one point, with a 95% interval "
+            "above zero.", transform=ax.get_yaxis_transform(), ha="left", va="top", fontsize=8,
+            color=INK_2, linespacing=1.4)  # fmt: skip
+    fig.tight_layout(pad=0.3)
+    save(fig, out / "fig_scoreboard")
+
+
+def measurement_moves(analysis: Path) -> list[dict]:
+    """Figure 3's rows: how far each score moves when only its measurement changes."""
+    ref = pd.read_csv(analysis / "e6" / "reference.csv").set_index(["dataset", "probe"])
+    rows = []
+    for d in ["Cora", "CiteSeer"]:
+        a, b = ref.loc[(d, REFERENCE)], ref.loc[(d, "valsel")]
+        rows.append({
+            "title": f"{d}: our probe $\\to$ the best-on-validation probe",
+            "baseline": "propagated features",
+            "base": (float(a.A2X), float(b.A2X)),
+            "pre": (float(a.gcn_mean), float(b.gcn_mean)),
+            "measure": "D", "before": float(a.D), "after": float(b.D),
+        })  # fmt: skip
+    e7 = pd.read_csv(analysis / "e7" / "cells.csv")
+    cs = e7[(e7.dataset == "CoauthorCS") & (e7.backbone == "gcn") & (e7.probe == "adam100")]
+    cs = cs.set_index("condition")
+    rows.append({
+        "title": "Coauthor CS: normalization statistics recomputed (100-step probe)",
+        "baseline": "untrained GCN",
+        "base": (float(cs.at["running", "untrained"]), float(cs.at["graph", "untrained"])),
+        "pre": (float(cs.at["running", "objectives"]), float(cs.at["graph", "objectives"])),
+        "measure": "G", "before": float(cs.at["running", "mean_gain"]),
+        "after": float(cs.at["graph", "mean_gain"]),
+    })  # fmt: skip
+    scale = pd.read_csv(analysis / "attribution" / "scale_summary.csv")
+    scale = scale[scale.protocol == "adam100"].set_index("condition")
+    rows.append({
+        "title": "Coauthor CS: embeddings rescaled to a common size (100-step probe)",
+        "baseline": "untrained GCN",
+        "base": (float(scale.at["x1", "U"]), float(scale.at["norm_matched", "U"])),
+        "pre": (float(scale.at["x1", "T"]), float(scale.at["norm_matched", "T"])),
+        "measure": "G", "before": float(scale.at["x1", "G"]),
+        "after": float(scale.at["norm_matched", "G"]),
+    })  # fmt: skip
+    return rows
+
+
+def fig_measurement(analysis: Path, out: Path) -> None:
+    """Figure 3: the change in each score when only the measurement changes, paired bars."""
+    rows = measurement_moves(analysis)
+    fig, ax = plt.subplots(figsize=(6.9, 3.6))
+    y, ticks = 0.0, []
+    for r in rows:
+        ax.text(0.25, y - 0.62, r["title"], fontsize=8.5, fontweight="bold", color=INK,
+                va="center")  # fmt: skip
+        for k, (name, pair, col) in enumerate([
+            (r["baseline"], r["base"], INK_2), ("pretrained GCN, mean of 8", r["pre"], SERIES[0]),
+        ]):  # fmt: skip
+            yy = y + 0.42 * k
+            change = pair[1] - pair[0]
+            ax.barh(yy, change, height=0.36, color=col, edgecolor="white", linewidth=0.8)
+            inside = change > 15  # a long bar carries its label inside, clear of the column
+            ax.text(change - 0.35 if inside else max(change, 0) + 0.35, yy,
+                    f"{name}: {pair[0]:.1f} $\\to$ {pair[1]:.1f}", va="center", fontsize=8,
+                    color="white" if inside else INK, ha="right" if inside else "left")  # fmt: skip
+            ticks.append((yy, _minus(change)))
+        ax.text(1.02, y + 0.21, f"{r['measure']}: {_minus(r['before'])} $\\to$ "
+                f"{_minus(r['after'])}", va="center", ha="left", fontsize=8.5, color=INK,
+                fontweight="bold", transform=ax.get_yaxis_transform())  # fmt: skip
+        y += 1.75
+    ax.set_yticks([t for t, _ in ticks], [s for _, s in ticks], fontsize=8)
+    ax.text(1.02, -1.0, "Comparison", fontsize=8.5, color=INK_2, va="center", ha="left",
+            transform=ax.get_yaxis_transform())  # fmt: skip
+    ax.set(xlim=(-0.6, 27), ylim=(y - 0.95, -1.05), xticks=[0, 5, 10, 15, 20, 25])
+    ax.axvline(0, color=MUTED, lw=0.8)
+    ax.set_xlabel(
+        "Change in test accuracy when only the measurement changes (points)", fontsize=8.5
     )
-    ax.grid(axis="x", visible=False)
-    save(fig, out / "fig_calibration_short")
+    ax.tick_params(axis="y", length=0)
+    ax.spines["left"].set_visible(False)
+    ax.grid(axis="y", visible=False)
+    fig.tight_layout(pad=0.3)
+    save(fig, out / "fig_measurement")
 
 
 def _point_label(x: float) -> str:
@@ -918,7 +956,7 @@ def fig_stress_tests(analysis: Path, out: Path) -> None:
                 **{k: v for k, v in style.items() if k != "marker"},
             )
         star = rows.r_star.iloc[0] if "r_star" in rows else rows.reference.iloc[0]
-        right(ax, y, r"$\hat A^2X$" if star == "propagated A^2X" else r"$[X,\hat AX,\hat A^2X]$",
+        right(ax, y, r"$\hat A{}^2X$" if star == "propagated A^2X" else r"$[X,\hat AX,\hat A{}^2X]$",
               color=INK)  # fmt: skip
     metric = {"Minesweeper": "Minesweeper (AUC)", "RomanEmpire": "Roman-empire",
               "AmazonRatings": "Amazon-ratings"}  # fmt: skip
@@ -1174,6 +1212,234 @@ def fig_shares(analysis: Path, out: Path) -> None:
 
 
 # ---------------------------------------------------------------------------------- tables
+
+
+E12_DATASETS = {**SHORT, "WikiCS": "WikiCS"}
+
+
+def _e12(analysis: Path) -> dict:
+    return json.loads((analysis / "e12" / "results.json").read_text())
+
+
+def fig_e12(analysis: Path, out: Path) -> None:
+    """E12: published results minus A^2X under each paper's own probe and under valsel (left);
+    the official DGI, GraphMAE and CCA-SSG runs minus A^2X, same two probes (right)."""
+    res = _e12(analysis)
+    cells, rows = res["E12a"]["cells"], res["E12c"]["rows"]
+    fig, (left, right) = plt.subplots(
+        1, 2, figsize=(7.05, 5.4), gridspec_kw={"width_ratios": [1.2, 1]}
+    )
+    own_style = {"marker": "o", "ms": 4.5, "mfc": "white", "mec": SERIES[0], "mew": 1.2, "ls": ""}
+    sel_style = {"marker": "o", "ms": 4.5, "color": SERIES[0], "ls": ""}
+    # left: one row per published cell, papers in the order of the rule
+    y = np.arange(len(cells))
+    for yi, c in zip(y, cells, strict=True):
+        if "M_valsel" in c:
+            left.plot([c["M"], c["M_valsel"]], [yi, yi], color=SERIES[0], lw=0.8, alpha=0.5)
+            left.plot(c["M_valsel"], yi, **sel_style)
+        left.plot(c["M"], yi, **own_style)
+    labels = [f"{c['paper']} · {E12_DATASETS.get(c['dataset'], c['dataset'])}" for c in cells]
+    left.set_yticks(y, labels, fontsize=7)
+    left.set_ylim(len(cells) - 0.4, -0.6)
+    left.set_title("Published results  ·  30 cells", fontsize=9)
+    left.set_xlabel("Reported accuracy − $\\hat A{}^2X$ (points)", fontsize=8)
+    # right: the official runs (mean over ten seeds, whiskers = valsel seed interval), then
+    # AFGRL's released embeddings (one model, its 20 splits)
+    entries = [(f"{r['method']} · {r['dataset']}", r["adv_pi"], r["D_off"], r["D_off_ci"])
+               for r in rows]  # fmt: skip
+    entries += [(f"AFGRL, released · {SHORT[a['dataset']]}", a["adv_pi"], a["adv_valsel"], None)
+                for a in res["E12c"]["afgrl"]]  # fmt: skip
+    y = np.arange(len(entries))
+    for yi, (_, own, sel, ci) in zip(y, entries, strict=True):
+        right.plot([own, sel], [yi, yi], color=SERIES[1], lw=0.8, alpha=0.5)
+        if ci is not None:
+            right.hlines(yi, ci[0], ci[1], color=SERIES[1], lw=1.6)
+        right.plot(sel, yi, **{**sel_style, "color": SERIES[1]})
+        right.plot(own, yi, **{**own_style, "mec": SERIES[1]})
+    right.set_yticks(y, [e[0] for e in entries], fontsize=7)
+    right.set_ylim(len(entries) - 0.4, -0.6)
+    right.set_title("Official code  ·  retrained or released", fontsize=9)
+    right.set_xlabel("Retrained accuracy − $\\hat A{}^2X$ (points)", fontsize=8)
+    for ax in (left, right):
+        lo_x, hi_x = ax.get_xlim()
+        hi_x = max(hi_x, 1.5)
+        ax.axvspan(1.0, hi_x, color=SERIES[0], alpha=0.07, lw=0, zorder=0)
+        ax.axvline(0, color=INK_2, lw=0.8, zorder=1)
+        ax.set_xlim(lo_x, hi_x)
+        ax.tick_params(axis="y", length=0)
+        ax.tick_params(axis="x", labelsize=7)
+        ax.grid(axis="y", visible=False)
+    handles = [plt.Line2D([], [], **own_style), plt.Line2D([], [], **sel_style)]
+    legend_below(
+        fig,
+        handles,
+        [
+            "$\\hat A{}^2X$ scored with each paper's own probe",
+            "$\\hat A{}^2X$ scored with the validation-selected probe",
+        ],
+        ncol=2,
+    )
+    fig.tight_layout(rect=(0, 0.05, 1, 1))
+    save(fig, out / "fig_e12")
+
+
+def fig_published(analysis: Path, out: Path) -> None:
+    """Figure 4: the official code against A^2X, each paper's probe vs one fair probe on both
+    sides (E12c; AFGRL's released embeddings on its own 20 splits)."""
+    res = _e12(analysis)["E12c"]
+    order = ("GraphMAE", "CCA-SSG", "DGI")
+    rows = [(f"{r['method']} · {r['dataset']}", r["adv_pi"], r["D_off"], r["D_off_ci"],
+             r["favors"]) for m in order for r in res["rows"] if r["method"] == m]  # fmt: skip
+    rows += [(f"AFGRL (released) · {SHORT[a['dataset']]}", a["adv_pi"], a["adv_valsel"], None,
+              False) for a in res["afgrl"]]  # fmt: skip
+    fig, ax = plt.subplots(figsize=(6.9, 3.1))
+    y = np.arange(len(rows))
+    hi_x = max(max(r[1], r[2]) for r in rows) + 0.4
+    ax.axvspan(1.0, hi_x, color=SERIES[0], alpha=0.07, lw=0, zorder=0)
+    ax.axvline(0, color=INK_2, lw=0.8, zorder=1)
+    for yi, (_, own, fair, ci, _) in zip(y, rows, strict=True):
+        ax.plot([own, fair], [yi, yi], color=SERIES[0], lw=0.8, alpha=0.45, zorder=2)
+        if ci is not None:
+            ax.hlines(yi, ci[0], ci[1], color=SERIES[0], lw=2.2, zorder=3)
+        ax.plot(own, yi, marker="o", ms=5, mfc="white", mec=SERIES[0], mew=1.3, ls="", zorder=4)
+        ax.plot(fair, yi, marker="o", ms=5, color=SERIES[0], ls="", zorder=5)
+    ax.set_yticks(y, [r[0] for r in rows], fontsize=8)
+    for tick, r in zip(ax.get_yticklabels(), rows, strict=True):
+        tick.set_fontweight("bold" if r[4] else "normal")
+    ax.set_ylim(len(rows) - 0.4, -0.6)
+    ax.set_xlim(min(min(r[1], r[2]) for r in rows) - 0.4, hi_x)
+    ax.set_xlabel("Pretrained minus propagated features $\\hat A{}^2X$ (points)", fontsize=8.5)
+    ax.text(1.05, -0.95, "ahead by one point or more", fontsize=7.5, color=INK_2, va="center")
+    ax.tick_params(axis="y", length=0)
+    ax.tick_params(axis="x", labelsize=8)
+    ax.grid(axis="y", visible=False)
+    handles = [
+        plt.Line2D([], [], marker="o", ms=5, mfc="white", mec=SERIES[0], mew=1.3, ls=""),
+        plt.Line2D([], [], marker="o", ms=5, color=SERIES[0], ls="-", lw=2.2),
+    ]
+    legend_below(fig, handles, ["Each paper's own probe on both sides",
+                                "The best-on-validation probe on both sides, 95% interval"],
+                 ncol=2)  # fmt: skip
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
+    save(fig, out / "fig_published")
+
+
+def tab_e12_published(analysis: Path, out: Path) -> None:
+    """E12a/E12b: each published result against A^2X under the paper's probe and under valsel."""
+    res = _e12(analysis)["E12a"]
+    lines = [
+        r"\begin{tabular}{@{}llrrrrrr@{}}",
+        r"\toprule",
+        r" & & & \multicolumn{2}{c}{$\hat A^2X$} & \multicolumn{2}{c}{Reported $-$ $\hat A^2X$}"
+        r" & Raw $X$ \\",
+        r"\cmidrule(lr){4-5}\cmidrule(lr){6-7}",
+        r"Paper & Dataset & Reported & Own probe & Valsel & Own probe ($M$) & Valsel"
+        r" & own probe \\",
+        r"\midrule",
+    ]
+    previous = None
+    for c in res["cells"]:
+        paper = c["paper"] if c["paper"] != previous else ""
+        if previous is not None and c["paper"] != previous:
+            lines.append(r"\addlinespace[2pt]")
+        previous = c["paper"]
+        m = signed(c["M"])
+        lines.append(
+            " & ".join([
+                paper, E12_DATASETS.get(c["dataset"], c["dataset"]), number(c["R"], 2),
+                number(c["A"]), number(c["A_valsel"]) if "A_valsel" in c else "--",
+                r"\textbf{" + m + "}" if c["favors"] else m,
+                signed(c["M_valsel"]) if "M_valsel" in c else "--", number(c["X_pi"]),
+            ]) + r" \\"
+        )  # fmt: skip
+    write_table(out, "tab_e12_published.tex", [*lines, r"\bottomrule", r"\end{tabular}"])
+
+
+def tab_e12_calibration(analysis: Path, out: Path) -> None:
+    """E12: the baselines the papers computed themselves, under their protocols, against ours."""
+    res = _e12(analysis)["E12a"]
+    lines = [
+        r"\begin{tabular}{@{}lllrrr@{}}",
+        r"\toprule",
+        r"Paper & Baseline & Dataset & Reported & Ours & Difference \\",
+        r"\midrule",
+    ]
+    previous = None
+    for c in res["calibration"]:
+        key = (c["paper"], c["row"])
+        lines.append(
+            " & ".join([
+                c["paper"] if key != previous else "", c["row"] if key != previous else "",
+                E12_DATASETS.get(c["dataset"], c["dataset"]), number(c["reported"], 2),
+                "--" if c["ours"] is None else number(c["ours"], 2),
+                "--" if c["diff"] is None else
+                "0.00" if round(abs(c["diff"]), 2) == 0 else signed(c["diff"], 2),
+            ]) + r" \\"
+        )  # fmt: skip
+        previous = key
+    write_table(out, "tab_e12_calibration.tex", [*lines, r"\bottomrule", r"\end{tabular}"])
+
+
+def tab_e12_official(analysis: Path, out: Path) -> None:
+    """E12c: the official runs (10 seeds) and AFGRL's released embeddings against A^2X."""
+    res = _e12(analysis)["E12c"]
+    lines = [
+        r"\begin{tabular}{@{}llrrrrrrl@{}}",
+        r"\toprule",
+        r" & & & \multicolumn{3}{c}{Own probe} & \multicolumn{3}{c}{Validation-selected probe} \\",
+        r"\cmidrule(lr){4-6}\cmidrule(lr){7-9}",
+        r"Method & Dataset & Reported & Retrained & Gain & $-\hat A^2X$ & Retrained & Gain"
+        r" & $D_\text{off}$ [95\% interval] \\",
+        r"\midrule",
+    ]
+    previous = None
+    for r in res["rows"]:
+        if previous is not None and r["method"] != previous:
+            lines.append(r"\addlinespace[2pt]")
+        lo, hi = r["D_off_ci"]
+        text = f"{signed(r['D_off'])} [{signed(lo)}, {signed(hi)}]"
+        lines.append(
+            " & ".join([
+                r["method"] if r["method"] != previous else "", r["dataset"], number(r["R"]),
+                f"{number(r['pi_trained'])} $\\pm$ {number(r['pi_trained_std'])}",
+                signed(r["G_pi"]), signed(r["adv_pi"]), number(r["valsel_trained"]),
+                signed(r["G_valsel"]), r"\textbf{" + text + "}" if r["favors"] else text,
+            ]) + r" \\"
+        )  # fmt: skip
+        previous = r["method"]
+    for a in res["afgrl"]:
+        lines.append(
+            " & ".join([
+                r"\addlinespace[2pt]AFGRL$^\ast$" if a is res["afgrl"][0] else "",
+                SHORT.get(a["dataset"], a["dataset"]), number(a["R"]), number(a["pi"]), "--",
+                signed(a["adv_pi"]), number(a["valsel"]), "--", signed(a["adv_valsel"]),
+            ]) + r" \\"
+        )  # fmt: skip
+    write_table(out, "tab_e12_official.tex", [*lines, r"\bottomrule", r"\end{tabular}"])
+
+
+def tab_e13(analysis: Path, out: Path) -> None:
+    """E13: the GCN mean against A^2X on ten random 10/10/80 splits, best-on-validation probe."""
+    cells = pd.read_csv(analysis / "e13" / "cells.csv")
+    lines = [
+        r"\begin{tabular}{@{}lrrrrrrr@{}}",
+        r"\toprule",
+        r" & & & & & \multicolumn{2}{c}{$D$, one probe alone} & \\",
+        r"\cmidrule(lr){6-7}",
+        r"Graph & $\hat A^2X$ & GCN mean & $D$ [95\% interval] & Splits $D>0$ & Ours"
+        r" & liblinear & Gain \\",
+        r"\midrule",
+    ]
+    for c in cells.itertuples():
+        text = f"{signed(c.D, 2)} [{signed(c.lo, 2)}, {signed(c.hi, 2)}]"
+        lines.append(
+            " & ".join([
+                SHORT.get(c.dataset, c.dataset), number(c.A2X), number(c.gcn_mean),
+                r"\textbf{" + text + "}" if c.favors else text, f"{c.splits_D_positive}/10",
+                signed(c.D_ours_alone), signed(c.D_liblinear_alone), signed(c.gain),
+            ]) + r" \\"
+        )  # fmt: skip
+    write_table(out, "tab_e13.tex", [*lines, r"\bottomrule", r"\end{tabular}"])
 
 
 def write_table(out: Path, name: str, lines: list[str]) -> None:
@@ -1644,15 +1910,14 @@ def main() -> None:
     fig_teaser(args.analysis, args.out)
     fig_cka(args.analysis, args.out)
     fig_probes(args.analysis, args.out)
-    fig_tau(args.analysis, args.out)
     fig_shares(args.analysis, args.out)
     fig_propagation(args.analysis, args.out)
     fig_probe_scatter(args.analysis, args.out)
-    fig_rankings(args.analysis, args.out)
-    fig_cora_references(args.analysis, args.out)
     fig_calibration_example(args.analysis, args.out)
-    fig_calibration_short(args.analysis, args.out)
     fig_gcn_baselines(args.analysis, args.out)
+    fig_cora_line(args.analysis, args.out)
+    fig_scoreboard(args.analysis, args.out)
+    fig_measurement(args.analysis, args.out)
     fig_stress_tests(args.analysis, args.out)
     fig_probe_calibration(args.analysis, args.out)
     fig_rank_transfer(args.analysis, args.out)
@@ -1668,6 +1933,14 @@ def main() -> None:
     tab_predict(args.analysis, args.out)
     tab_arxiv(args.probes, args.out)
     tab_arxiv_tasks(args.analysis, args.out)
+    if (args.analysis / "e12" / "results.json").exists():
+        fig_e12(args.analysis, args.out)
+        fig_published(args.analysis, args.out)
+        tab_e12_published(args.analysis, args.out)
+        tab_e12_calibration(args.analysis, args.out)
+        tab_e12_official(args.analysis, args.out)
+    if (args.analysis / "e13" / "cells.csv").exists():
+        tab_e13(args.analysis, args.out)
 
 
 if __name__ == "__main__":

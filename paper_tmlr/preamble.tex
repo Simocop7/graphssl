@@ -1,5 +1,5 @@
 % Shared packages and macros for submission.tex (anonymous, TMLR) and arxiv.tex (named).
-\usepackage{hyperref}
+\usepackage[hyperfootnotes=false]{hyperref}
 \hypersetup{colorlinks=true, linkcolor=blue!60!black, citecolor=blue!60!black, urlcolor=blue!60!black}
 \usepackage{url}
 \usepackage{booktabs}
@@ -7,13 +7,27 @@
 \usepackage{xcolor}
 \usepackage{amsmath,amssymb}
 \usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{placeins}  % \FloatBarrier: keeps each appendix table in its own section
+% Table captions go above the table (TMLR template); the skip separates them from the rule.
+\usepackage{caption}
+\captionsetup[table]{position=top, skip=6pt}
+% Pages end where the text ends instead of stretching the space between paragraphs.
+\raggedbottom
 
 \graphicspath{{../benchmarks/paper/figures/}{figures/}}
 
 % Drafting marker. The final PDFs must contain none: `make check` fails if any remain.
 \newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO:} #1\textbf{]}}}
+% A number written before its final generated file exists (BLUEPRINT.md, section 8). Check it
+% against the regenerated file, then drop the macro: `make check` fails while any is left.
+\newcommand{\prov}[1]{\textcolor{orange!80!black}{#1}}
+% A figure or table whose v2 generator is not written yet: a framed placeholder saying what goes
+% there. `make check` fails while any is left.
+\newcommand{\figslot}[1]{\fbox{\parbox{0.95\linewidth}{\centering\small\textcolor{orange!80!black}{%
+  \textbf{[figure/table to generate]} #1}}}}
 
+\newcommand{\coderevision}[3]{\href{https://github.com/#1/blob/#2/#3}{\texttt{#2}}}
 \newcommand{\untr}{\textit{untrained}}
 
-\title{How Much of Graph Self-Supervised Learning Is the Method? \\
-Backbones, Probes and Untrained Baselines in Node Classification}
+\title{Better Than Random, Worse Than Averaging?\\What Graph Self-Supervised Pretraining Adds}

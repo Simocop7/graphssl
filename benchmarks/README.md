@@ -177,14 +177,15 @@ the split and the seed. Train once, then evaluate many ways.
 bash benchmarks/paper_runs.sh train     # run_benchmark.py --save-models, + untrained encoders
 bash benchmarks/paper_runs.sh probe     # compare_probes.py on every saved model
 bash benchmarks/paper_runs.sh analyze   # analyze_factors.py + compare_reruns.py
-bash benchmarks/paper_runs.sh figures   # paper_figures.py
+bash benchmarks/paper_runs.sh figures   # paper_figures.py (the reruns table)
 ```
 
 | Script | What it does |
 |---|---|
 | `analyze_factors.py` | Per-cell means with bootstrap intervals, gain over the untrained encoder paired by seed, Kendall's tau between method rankings with seed-bootstrap intervals, variance shares (eta squared) per factor, gains per probe with sign flips |
 | `compare_reruns.py` | Pairs two sets of runs by dataset, encoder, model and seed: per-seed differences against what two independent seeds would give, and whether means and rankings survive |
-| `paper_figures.py` | Figures (PDF, PNG), LaTeX tables for `../paper_tmlr/`, Markdown tables for the docs |
+| `paper_figures.py` | Names shared by the figure and analysis scripts, and the reruns table of the appendix (`tab_reruns.tex`) |
+| `paper_figures_v2.py` | Every other figure (PDF, PNG) and LaTeX table of `../paper_tmlr/` and `docs/study.md` |
 
 Layout of `paper/`: `e1/` and `e1_untrained/` (run_benchmark JSONs), `probes/<Dataset>[_std,
 _weakl2]/` (compare_probes JSONs), `analysis/` (CSV), `figures/`; the models in `models/` and

@@ -14,12 +14,12 @@ apart from corrupted ones.
 - Discriminator score: `pos_logits = (h_pos * W @ s).sum(-1)` (and equivalently for negatives).
 - Loss: `BCEWithLogitsLoss` over `[pos_logits, neg_logits]` with labels `[1,1,...,0,0,...]`.
 - The real and the corrupted graph are encoded in **one forward pass**, so they are
-  normalised with the same batch statistics.
+  normalized with the same batch statistics.
 - On a `NeighborLoader` batch only the seed nodes (the first `batch_size`) enter the summary
-  and the loss: the sampled neighbours are there for message passing.
+  and the loss: the sampled neighbors are there for message passing.
 
 !!! note "Why one forward pass"
-    With a batch-normalised encoder, two separate passes give each graph its own batch
+    With a batch-normalized encoder, two separate passes give each graph its own batch
     statistics, and the discriminator can tell the passes apart from those alone. In
     mini-batch training on ogbn-arxiv it did exactly that: it reached 100% accuracy even on
     nodes with no incoming edge in the sampled batch, where the real and the corrupted

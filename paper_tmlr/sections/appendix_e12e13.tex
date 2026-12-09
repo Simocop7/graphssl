@@ -1,0 +1,204 @@
+\FloatBarrier
+\section{E12: published results under their own evaluation}
+\label{app:e12}
+
+\paragraph{Why it was added.} Section~\ref{sec:graph} compares our implementations, trained with
+one shared recipe, with propagated features. Published results are higher: GraphMAE and CCA-SSG
+report 84.2\% on Cora and MVGRL 86.8\%, against 82.0\% for $\hat A^2X$. A reader can therefore
+object that the negative difference belongs to our recipe, not to graph self-supervised
+learning. E12 answers with the papers' own numbers and code. It also asks whether the finding of
+Section~\ref{sec:probe}, that a probe moves a fixed baseline far more than a trained encoder,
+changes the reading of published comparisons.
+
+\paragraph{Design.} \emph{E12a.} Eight node-level papers with a frozen linear evaluation on
+datasets of this study: DGI, MVGRL, GRACE, GCA, BGRL, CCA-SSG, GraphMAE and AFGRL
+\citep{velickovic2019dgi,hassani2020mvgrl,zhu2020grace,zhu2021gca,thakoor2022bgrl,zhang2021ccassg,hou2022graphmae,lee2022afgrl}.
+For each, its own method's result as printed in its own table: 30 results in all. Each paper's
+evaluation protocol $\pi_p$ was re-implemented from its official code, including its feature
+preprocessing, splits, classifier, optimizer and stopping rule (Table~\ref{tab:e12-protocols}),
+and $\hat A^2X$ of the same preprocessed features was scored with it. For a published result
+$R$ and the propagated features' score $A$ under the same protocol, $M=R-A$, and the cell favors
+the published method when $M\ge1$. The rule counts the favoring cells $F$: with $F\le10$ the
+comparison extends to most published results; with $11\le F\le19$ the paper states that published
+results split, names them, and states that the baseline decides their reading too; with
+$F\ge20$ the comparison is restricted to this study's recipes in the abstract and the
+introduction. \emph{E12b}, reported without a rule: how much each published probe moves the fixed
+baseline ($\hat A^2X$ under the best-on-validation probe minus under $\pi_p$, wherever the
+protocol has a validation set), and, as a check of the re-implementation, the baselines the papers
+computed themselves (raw features, DGI's and BGRL's random encoders). \emph{E12c.} The official
+code of DGI, GraphMAE and CCA-SSG, retrained with its own hyperparameters on Cora, CiteSeer and
+PubMed (public splits, ten seeds, CPU), and AFGRL's released embeddings of Amazon Computers and
+Coauthor CS. Each embedding, and $\hat A^2X$ of the same features, is scored with the paper's
+probe and with the best-on-validation probe. $D_\text{off}$ is the mean over seeds of the
+difference under the best-on-validation probe, with a 2{,}000-draw seed bootstrap. If GraphMAE or
+CCA-SSG is ahead by at least one point, interval above zero, on two of the three graphs, the
+comparison is restricted to this study's recipes in the abstract and the introduction. The code,
+the patches to the official runners (data loading, seeding, device and saving only) and every
+choice the re-implementation had to make are listed in \texttt{benchmarks/paper/e12/README.md}.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{The evaluation protocols of the eight papers, re-implemented from their official code.
+  Row-normalized: each node's features divided by their sum. ``Best val.'': test accuracy at the
+  step of best validation accuracy.}
+  \label{tab:e12-protocols}
+  \begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Paper & Features and split & Classifier & Selection \\
+    \midrule
+    DGI & row-normalized; public split & linear layer, Adam 0.01, no weight decay, 100 steps, 50 fits & last step \\
+    MVGRL & as DGI & as DGI, 300 steps; weight decay 0.01 on CiteSeer & last step \\
+    GRACE & row-normalized, embeddings L2-normalized; random 10\% training, 90\% test & one-vs-rest liblinear & $C$ by 5-fold cross-validation \\
+    GCA & row-normalized; random 10/10/80 (WikiCS: its 20 splits) & linear layer, Adam 0.01, no weight decay, 3{,}000 steps (WikiCS 800) & best val., every 20 steps \\
+    BGRL & row-normalized (WikiCS: then standardized), embeddings L2-normalized; random 20\% training, 80\% test (WikiCS: its 20 splits) & one-vs-rest liblinear & $C$ by cross-validation (WikiCS: on validation) \\
+    CCA-SSG & row-normalized public split; Amazon and Coauthor raw, random 10/10/80 & linear layer, Adam with the README's rate and weight decay, 2{,}000 steps & best val. \\
+    GraphMAE & row-normalized; public split & linear layer, Adam 0.01, weight decay per dataset, 300 steps & best val. (the last step is reported too) \\
+    AFGRL & raw (also on WikiCS, as its code loads it); 20 random splits, 10\% training, 10\% validation & linear layer, Adam 0.01, weight decay $10^{-5}$, 100 steps & last step \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{The re-implemented protocols.} Wherever a paper computed a baseline of its own, our
+re-implementation of its protocol reproduces it within 0.7 points: the raw features of DGI, GRACE
+and GCA (ten cells), BGRL's untrained encoders (four cells) and DGI's untrained encoder (three
+cells, from the official runs; Table~\ref{tab:e12-calibration}). No paper is therefore set
+aside, and $F$ is the same with or without the papers whose baselines match none of ours.
+
+\paragraph{E12a: published results split.} Eighteen of the 30 published results exceed
+$\hat A^2X$ by at least one point under their paper's own evaluation
+(Table~\ref{tab:e12-published}): DGI and MVGRL on Cora, CiteSeer and PubMed; AFGRL on all four
+of its graphs; GRACE on Cora and CiteSeer; GCA on Amazon Computers and Amazon Photo; CCA-SSG on
+Cora and PubMed; GraphMAE on Cora and PubMed. None of BGRL's four results does: under BGRL's own
+protocol they lie within 0.4 points of $\hat A^2X$. With $F=18$ the rule's middle band applies:
+published results split, and, as for this study's models, the baseline decides how they read.
+Two readings of a protocol leave $F$ in the same band. AFGRL's WikiCS cell favors AFGRL whether
+its features are raw, as its code loads them ($M=+3.85$, the rule after its correction), or
+row-normalized, as the rule first said ($M=+6.07$). GraphMAE's code reports the test accuracy at
+the best validation step, which the rule uses, and at the last step; scored at the last step,
+$\hat A^2X$ loses a point on CiteSeer and the GraphMAE cell there would favor it as well ($M=+1.40$,
+$F=19$).
+
+\paragraph{E12b: how much the published probes move the baseline.} The cells that favor the
+published method share a kind of probe. All ten cells of DGI, MVGRL and AFGRL, whose probes stop
+after a fixed 100 or 300 Adam steps, favor it; so do six of the 13 cells of GCA, CCA-SSG and
+GraphMAE, whose probes keep the step with the best validation accuracy, and two of the seven
+cells of GRACE and BGRL, whose liblinear probes choose their penalty on held-out labels. This
+pattern was noticed after the results and is descriptive. Where a protocol has a validation set
+(23 cells), the best-on-validation probe scores $\hat A^2X$ higher than the paper's own probe in
+18, by up to 8.8 points (GCA's protocol on Amazon Computers), and by at least one point in 11.
+Against $\hat A^2X$ scored that way, 9 of the 23 published results remain a point above it. That
+count mixes two protocols, since the published side keeps its own probe; E12c compares the two
+sides under one probe for three methods.
+
+\paragraph{E12c: the official code.} Table~\ref{tab:e12-official} gives every row. Under each
+paper's own probe the retrained models reproduce the published numbers within 0.7 points (GraphMAE
+at its best validation step; at the last step its official runs give 84.0, 73.3 and 81.0). With
+the best-on-validation probe on both sides, $D_\text{off}$ is at least one point with its interval
+above zero for GraphMAE on Cora ($+3.1$) and PubMed ($+1.1$), for CCA-SSG on Cora ($+2.7$) and
+PubMed ($+1.1$), and for DGI on Cora ($+2.3$); CCA-SSG on CiteSeer falls just short ($+0.97$).
+GraphMAE and CCA-SSG are each favored on two of the three graphs, so the rule applies: the
+official implementations of GraphMAE and CCA-SSG exceed $\hat A^2X$ by at least one point with a
+regularized probe on both sides on Cora and PubMed, and the comparison with propagated features is
+stated for this study's shared and tuned recipes in the abstract and the introduction. Changing
+from each paper's probe to the best-on-validation probe lowers the mean advantage of the nine
+retrained cells from 2.5 to 1.4 points; it moves $\hat A^2X$ by 2.2 points on average and the
+retrained models by 0.8, the baseline more than the model in eight of the nine cells. AFGRL's
+released embeddings lead $\hat A^2X$ by 4.6 and 1.1 points under AFGRL's probe, by 0.5 under the
+best-on-validation probe. The $\hat A^2X$ of this experiment uses the papers' row-normalized
+features: on Cora it scores 80.4\% with the best-on-validation probe, against 82.0\% with the
+study's binary features (Appendix~\ref{app:e8} compares the two inputs for our models).
+Figure~\ref{fig:e12} shows both parts of E12.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{fig_e12}
+  \caption{E12. Left: each published result minus $\hat A^2X$ of the same preprocessed
+  features, with $\hat A^2X$ scored by the paper's own evaluation (open) or by the
+  best-on-validation probe (filled; only where the evaluation has a validation set). The
+  published side keeps its own evaluation in both. Right: the official code, retrained (ten
+  seeds) or released (AFGRL), minus $\hat A^2X$, with both sides scored by the paper's probe
+  (open) or both by the best-on-validation probe (filled, with its 95\% seed interval). Shaded:
+  a lead of one point or more.}
+  \label{fig:e12}
+\end{figure}
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{The baselines the papers computed themselves, against our re-implementation of their
+  protocols (test accuracy, \%). A protocol matches a reported baseline when the two are within
+  2.0 points.}
+  \label{tab:e12-calibration}
+  \input{../benchmarks/paper/figures/tab_e12_calibration.tex}
+\end{table}
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{E12c: the official code of DGI, GraphMAE and CCA-SSG retrained on the public splits
+  (ten seeds; own probe: mean $\pm$ standard deviation over seeds), and AFGRL's released
+  embeddings$^\ast$ on its 20 splits. Gain: over the same model before any update.
+  $-\hat A^2X$: the retrained model minus $\hat A^2X$ under the paper's probe. $D_\text{off}$:
+  the same under the best-on-validation probe, with its 95\% seed interval; bold: at least one
+  point with the interval above zero.}
+  \label{tab:e12-official}
+  \input{../benchmarks/paper/figures/tab_e12_official.tex}
+\end{table}
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{E12a and E12b: each published result against propagated features $\hat A^2X$ of the
+  same preprocessed features, scored with the paper's own evaluation protocol (``own probe'') and,
+  where the protocol has a validation set, with the best-on-validation probe on the same splits.
+  $M$ = reported minus $\hat A^2X$ under the own probe; bold: $M\ge1$, a cell that favors the
+  published method under the rule. Raw $X$ under the own probe for reference.}
+  \label{tab:e12-published}
+  \input{../benchmarks/paper/figures/tab_e12_published.tex}
+\end{table}
+
+\FloatBarrier
+\section{E13: random splits under the probe of the comparison}
+\label{app:e13}
+
+\paragraph{Why it was added.} The comparison with propagated features uses the standard splits
+and the best-on-validation probe. Before E13, the only random-split numbers used our probe alone,
+and under it the average GCN objective was ahead of $\hat A^2X$ on Cora (+4.2 points) and
+CiteSeer (+7.1) in all ten random splits (Table~\ref{tab:split-sensitivity}). Two things changed
+at once in those numbers: the split, with many more training labels, and the probe, which on the
+public split alone turns $D$ from $-1.9$ and $-5.5$ into $+8.5$ and $+19.5$
+(Section~\ref{sec:probe}). E13 changes only the probe.
+
+\paragraph{Design.} The seven graphs of E9 (the six main graphs and WikiCS); the GCN checkpoints
+of E1 (WikiCS: of E6) and their untrained encoders, ten seeds each, with the BatchNorm statistics
+they hold; raw $X$ and $\hat A^2X$. The ten random 10/10/80 splits of the earlier analysis (split
+0 of the Amazon and Coauthor graphs is their standard split). On every split both probes are
+fitted to every representation and the one better on validation is used. Per split $s$,
+$D_s$ is the mean over the eight objectives of their seed-mean accuracy minus that of
+$\hat A^2X$, and $D$ is the mean of $D_s$ over the ten splits. The interval resamples split
+indices and seed indices independently (2{,}000 draws). A graph favors pretraining when $D\ge1$
+with a lower bound above zero. With no such graph, the paper states that the comparison holds on
+the random splits of all seven graphs under the same probe rule; with one to three, the
+comparison is stated for the standard splits and those graphs are named in the abstract and in
+Section~\ref{sec:graph}; with four or more, it is stated for the standard splits only. arxiv-year
+is not included (no liblinear on ogbn-arxiv, for cost), nor are the GIN and the Transformer. The
+same analysis code, applied to the earlier random-split scores with our probe alone, reproduces
+Table~\ref{tab:split-sensitivity} exactly on the seven graphs.
+
+\paragraph{Results.} No graph favors pretraining (Table~\ref{tab:e13}). $D$ ranges from $-4.38$
+on CiteSeer to $-0.54$ on Coauthor CS, every interval lies below zero, and $D_s$ is negative on
+69 of the 70 splits. By the rule, the comparison holds on the random splits of all seven graphs
+under the same probe rule. Liblinear alone gives nearly the same $D$ (within 0.12 points); our
+probe alone gives the earlier numbers, with Cora and CiteSeer ahead. The best-on-validation
+probe chooses liblinear for $\hat A^2X$ on 64 of the 70 splits. The training gain stays positive
+on every graph, from 0.1 points on WikiCS to 5.6 on CiteSeer. The standard-split scores in the
+same files reproduce those of E6 on all seven graphs, and resolving exact validation ties as the
+rule says (Appendix~\ref{app:prereg}) moves no $D$ by more than 0.03.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{E13: the mean pretrained GCN against $\hat A^2X$ on ten random 10/10/80 splits, test
+  accuracy (\%) averaged over splits, both scored with the best-on-validation probe. $D$: mean
+  over splits of the eight-objective mean minus $\hat A^2X$, with a 95\% interval resampling
+  splits and seeds (2{,}000 draws); bold would mark $D\ge1$ with the interval above zero. Gain:
+  against the untrained GCN, same probe.}
+  \label{tab:e13}
+  \input{../benchmarks/paper/figures/tab_e13.tex}
+\end{table}

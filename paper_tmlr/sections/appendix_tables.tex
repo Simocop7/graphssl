@@ -1,0 +1,65 @@
+\FloatBarrier
+\section{Objective scores, probe controls and rankings}
+\label{app:tables}
+
+Table~\ref{tab:main} gives absolute accuracies for every objective and backbone.
+Figure~\ref{fig:seed-halves} compares ranking disagreement with seed variability.
+Table~\ref{tab:arxiv} gives scores for both larger-graph tasks.
+\paragraph{Which objectives rank well across settings?}
+GraphCL finishes first in 13 of the 18 main comparisons and in the top three in 17. Its lead over
+the runner-up has a seed-bootstrap interval above zero in eight of the 13 first places. All four
+of its GCN first places have intervals that include zero. These intervals compare the observed
+top two objectives after ranking them on the same test scores and are descriptive. After optimizer and learning-rate tuning (E3), GraphCL places in the top
+three in all nine groups and first in three. On ogbn-arxiv it places first on none of the
+backbones. For this objective, frequent placement near the top transfers across the six main
+datasets more reliably than an outright win.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Test accuracy (\%) on the standard split, averaged over 10 seeds with the standardized
+  L-BFGS probe. Small numbers give the gain in percentage points over the untrained encoder
+  with its initial statistics. The indented row gives the untrained encoder with statistics
+  recomputed from the graph. Bold marks the best SSL objective in each column.
+  $\dagger$ denotes supervised encoders evaluated with the same probe.}
+  \label{tab:main}
+  \resizebox{\linewidth}{!}{\input{../benchmarks/paper/figures/tab_main_v2.tex}}
+\end{table}
+
+
+
+\paragraph{Probe controls.} Table~\ref{tab:probe-ablation} gives the scaling, solver and budget controls for the six main graphs.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Mean gain of the eight objectives over the untrained encoder under each probe
+  (standard split, 10 seeds), and the untrained encoder's own accuracy. The 100-step probe is
+  that of DGI and PyG-SSL, the 5{,}000-step probe that of PyGCL, liblinear that of BGRL;
+  ``std.'' rows standardize the embeddings first; ``$\lambda=10^{-6}$'' is the regularized probe
+  without its penalty selection.}
+  \label{tab:probe-ablation}
+  \resizebox{\linewidth}{!}{\input{../benchmarks/paper/figures/tab_probe_gains.tex}}
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.86\linewidth]{fig_rank_seed_control}
+  \caption{How much ranking disagreement can seed variation produce? For each of the 126
+  ways to divide ten seeds into disjoint halves of five, rank the eight objectives on each
+  half. Across two backbones we swap the assignments of halves and average. Each blue point
+  is the mean agreement over partitions and the line spans their 5th to 95th percentiles.
+  Each black tick gives the lowest of the three within-backbone means for that dataset.
+  The overlapping partitions describe variability within the observed seeds.}
+  \label{fig:seed-halves}
+\end{figure}
+
+
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Original evaluation on the A2 GPU. Test accuracy (\%) on ogbn-arxiv, averaged over three seeds after 50 epochs with
+  neighbor sampling. Each model is scored on both subject and year labels. Small numbers give
+  percentage-point gains over the corresponding untrained encoder with its initial statistics.
+  For years the table shows the first of five random 50/25/25 splits.}
+  \label{tab:arxiv}
+  \resizebox{\linewidth}{!}{\input{../benchmarks/paper/figures/tab_arxiv.tex}}
+\end{table}

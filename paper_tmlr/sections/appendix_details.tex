@@ -1,0 +1,80 @@
+\FloatBarrier
+\section{What the untrained baseline exposed during development}
+\label{sec:details}
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \caption{Development diagnostics. Entries give test accuracy (\%) for two implementations
+  and an untrained reference. The one-seed DGI stress runs span code revisions. The BGRL
+  comparison changes the predictor's activation and normalization together.}
+  \label{tab:details}
+  \footnotesize
+  \setlength{\tabcolsep}{3.4pt}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.6cm}llrr@{}}
+    \toprule
+    Setting & Change & Result & Untrained & Seeds \\
+    \midrule
+    GCN BatchNorm momentum & $0.01 \to 0.1$ & supervised head, PubMed: $49.7 \to 73.8$ & -- & 10 \\
+     & & DGI $k$NN, Cora: $64.9 \to 73.5$ & 60.3 & 10 \\
+    DGI, real and corrupted graph & two passes $\to$ one & $k$NN, ogbn-arxiv: $33.7 \to 52.9$ & 53.3 & 1 \\
+    BGRL predictor, layer-norm encoder & BN/ReLU $\to$ PReLU & ogbn-arxiv: $67.9 \to 71.3$ & 69.5 & 3 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Two defects of our own implementation produced plausible numbers without any error, and the
+comparison with the untrained encoder is what exposed them (Table~\ref{tab:details}); they are
+the reason for the first recommendation of Section~\ref{sec:recommendations}. With a BatchNorm momentum of 0.01, the running statistics used at evaluation
+retain a fraction $0.99^{300}\simeq 0.05$ of their initial values after 300 updates. When the
+activation variance is small relative to the initial running variance of one, evaluation-mode
+embeddings can consequently have a different scale from those seen during training \citep[cf.][]{wu2021batchnorm}.
+Linear-probe accuracy, refitted on whatever embeddings it is given, barely moved; $k$NN and the
+supervised head did. When DGI encodes real and corrupted graphs separately, each pass uses its own batch
+statistics. On mini-batches of ogbn-arxiv the mean discriminator loss fell below 0.001 at epoch two and the embeddings ended below those of the untrained encoder. Encoding both graphs in one
+pass makes the two groups share statistics. MoCo also controls the batch information available to its encoders \citep{he2020moco}. We
+found both defects only by comparing every result with the untrained encoder and by running on a
+larger graph.
+
+In the BGRL comparison, both the normalization and the activation in the predictor change.
+Our default predictor uses BatchNorm followed by ReLU. The reference predictor uses PReLU
+without normalization. With the layer-normalized encoder on ogbn-arxiv, the default predictor
+finishes below the untrained encoder in each seed (1.6 points below on average). The reference
+predictor finishes 1.8 points above it. This comparison measures the effect of changing the
+predictor as a whole. Related work on normalization in bootstrapped representations also reports
+sensitivity to architectural choices \citep{richemond2020byolbn}.
+
+\FloatBarrier
+\section{Same seeds, another machine}
+\label{sec:seeds}
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \caption{The seven objectives of the first study (GraphMAE was added later) trained twice with the
+  same seeds and configuration: on an NVIDIA
+  A2 with PyTorch 2.11 and on a laptop CPU with PyTorch 2.14. Linear-probe test accuracy,
+  absolute differences in points. ``Two independent seeds'' is a Gaussian reference for the mean absolute difference, $2\sigma/\sqrt{\pi}$,
+  using the root mean within-objective variance for $\sigma$.}
+  \label{tab:reruns}
+  \footnotesize
+  \input{../benchmarks/paper/figures/tab_reruns.tex}
+\end{table}
+
+The GCN and GIN models of Cora and CiteSeer were trained twice with the same code,
+configurations and seeds: on an NVIDIA A2 GPU with PyTorch 2.11, and on a laptop CPU with PyTorch
+2.14 for the study. Both runs initialize models on CPU with the same numerical seeds, but
+this comparison does not verify equality of the initial tensors across library versions.
+The augmentations are drawn from the random generator of the device that holds the graph,
+so their draws can differ as well. Table~\ref{tab:reruns} pairs runs by seed value. With a
+GCN, a seed differs from its rerun by 0.59 to 0.89 points on average, about half of what two
+independent seeds would differ by, and the two runs are correlated at 0.76 across seeds. With a
+GIN the difference is 1.63 to 1.88 points, three quarters of a new seed, and the correlation
+falls to 0.44--0.47; one seed moved by 7.5 points. The means over ten seeds move by at most 0.94
+points with a GCN and 1.73 with a GIN, and the rankings agree with $\tau$ between 0.71 and 1.00.
+
+These reruns change hardware and software together. Matching numerical seeds leaves appreciable
+variation in individual accuracies, especially with the GIN; it does not isolate a hardware effect. Reporting the means and their
+variation across seeds helps readers interpret differences between implementations \citep{summers2021nondeterminism,pham2020variance}. AFGRL does not repeat even on one machine
+(Appendix~\ref{app:protocol}).
+\FloatBarrier

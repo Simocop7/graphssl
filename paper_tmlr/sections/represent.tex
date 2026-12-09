@@ -1,0 +1,91 @@
+\FloatBarrier
+\section{Variation across the grid and embedding geometry}
+\label{sec:synthesis}
+
+The accuracy differences and rankings in Section~\ref{sec:robust} describe predictive
+performance. Here we summarize dispersion across the experimental grid and examine a separate
+question about embedding similarity. Neither analysis identifies a cause of rank changes.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig_shares}
+  \caption{Shares of the total variation within each dataset. Accuracy and gain use the default
+  probe across standard and random splits. The four-probe comparison uses the standard split.
+  The residual includes seed variation and interactions outside those shown. The shares depend
+  on the objectives, backbones and evaluation settings included in each grid.}
+  \label{fig:shares}
+\end{figure}
+
+\paragraph{Accuracy and gain have different sources of variation.}
+For the eight objectives and three backbones under the shared recipe, the objective accounts
+for 24--54\% of the variance in test accuracy within a dataset. The backbone accounts for
+12--60\%, and the objective--backbone interaction accounts for a further 9--32\%
+(Figure~\ref{fig:shares}). This interaction measures how much an objective's relative
+performance changes with the backbone. The split accounts for at most 3\% on five datasets.
+On PubMed it accounts for 32\%, where the public split provides 60 training labels and a
+random split provides about 2{,}000. These shares describe the sampled grid. They do not
+estimate the fraction of any individual model's predictions due to pretraining.
+
+Subtracting the untrained encoder's accuracy changes the picture. On Coauthor CS the three
+untrained backbones span 10.6 points and their trained means span only 1.3 points. This difference
+in starting points helps explain why the backbone accounts for 82\% of the variance in gain there.
+On Amazon Computers, under the standard split, recomputing batch-normalization statistics
+reduces the backbone's share of gain variance from 68\% to 35\%. Holding the split fixed and
+varying the four linear probes instead, the probe accounts for up to 35\% of the variance in gain
+and at most 12\% of the variance in accuracy.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig_cka}
+  \caption{Similarity of frozen embeddings after 300 training steps. The left panel shows mean
+  CKA and 95\% seed-bootstrap intervals for pairs trained with the same seed that share a backbone,
+  an objective or neither. Higher
+  linear CKA means more similar representations. The right panel shows variance shares for five
+  properties of the embeddings, averaged over the six datasets.}
+  \label{fig:cka}
+\end{figure}
+
+\paragraph{Embeddings group by backbone at 300 steps.}
+Linear centered kernel alignment (CKA) compares how two encoders represent the same set of
+nodes \citep{kornblith2019cka}. On each of the six datasets, mean CKA is higher for encoders
+sharing a backbone (0.43--0.81 across datasets) than for encoders sharing an objective
+(0.25--0.45) at the shared budget (Figure~\ref{fig:cka}). For example, GraphCL with a GCN on Cora
+is closer to DGI with a GCN (0.73) than to GraphCL with a GIN (0.60). Sharing the initial weights
+might explain this pattern. Across different seeds, models sharing a backbone still reach
+0.38--0.80 mean CKA. The backbone also accounts for 52--76\% of the variance in effective rank,
+a measure of how many embedding dimensions carry substantial variation \citep{roy2007erank}.
+
+The training budget limits this result. On Cora we specified that the grouping would count as
+persistent if pairs sharing a backbone exceeded pairs sharing an objective by at least 0.10 mean
+CKA across seeds at 3{,}000 steps. The margin falls from 0.15 at 300 steps to 0.04 at 3{,}000
+(0.27 versus 0.23), below the specified threshold. A claim about the geometry learned by these
+architectures therefore needs a training budget as well as a backbone.
+
+\paragraph{Can embedding geometry select an objective without labels?}
+We tested effective rank, CKA distance from the untrained encoder, the change in smoothing across
+edges, and negated uniformity \citep{garrido2023rankme,wang2020uniformity}. The prespecified test
+covers the seven objectives available before GraphMAE was added. We used Cora and CiteSeer for
+development and evaluated 15 held-out dataset--backbone groups. To pass, a metric had to correlate
+positively with training gain (a seed-bootstrap interval above zero for mean Spearman's $\rho$)
+and choose an objective with lower average regret than random choice. Regret is the accuracy
+lost relative to the best objective in the same group (Table~\ref{tab:predict}).
+
+Only CKA distance passed. Its mean $\rho$ was 0.26 [0.24, 0.35]. Choosing the objective whose
+embeddings moved furthest from initialization lost 2.90 points on average, against 2.99 for a
+random choice. Omitting either ogbn-arxiv or Amazon Photo reverses that small advantage. Effective
+rank has a different use. Across objectives its test-set correlation with gain was negative
+($\rho=-0.16$). Within an objective, all 13 optimizer comparisons with a collapsed endpoint
+(effective rank below 10) gave that endpoint the lower accuracy. This makes low rank a useful
+diagnostic in those runs, while the selection test offers little support for choosing an
+objective from geometry alone.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Label-free prediction of the gain over the untrained encoder, with the rules fixed in
+  advance (Section~\ref{sec:synthesis}). Mean Spearman $\rho$ between the metric and the gain over
+  the dataset--backbone groups. Regret: points lost by choosing the objective the metric ranks
+  first instead of the best one; random: the expected loss of a uniformly random choice. $k$NN:
+  a sensitivity analysis, not part of the rule.}
+  \label{tab:predict}
+  \resizebox{\linewidth}{!}{\input{../benchmarks/paper/figures/tab_predict_v2.tex}}
+\end{table}

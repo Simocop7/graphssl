@@ -61,6 +61,31 @@ for row in summary:
     t = np.mean([np.mean(v) for v in by_method.values()])
     check(np.allclose([u, t, t - u], [float(row[k]) for k in ["U", "T", "G"]], atol=1e-8))
 
+# Scope stated in the abstract and Section 4: three encoder seeds, eight objectives plus the
+# shared untrained encoder, five short-probe fits per representation.
+scale_records = [read(p) for p in (P / "attribution/scale").glob("*.json")]
+check({d["encoder_seed"] for d in scale_records} == {0, 1, 2})
+check(len({d["method"] for d in scale_records}) == 9)
+for d in scale_records:
+    for r in d["rows"]:
+        check(len(r["protocols"]["adam100"]["fits"]) == 5)
+
+# The main-text table reproduces the summary, rounded to two decimals.
+by_key = {(r["condition"], r["protocol"]): r for r in summary}
+rows = [
+    line
+    for line in (P / "figures/tab_scale_main.tex").read_text().splitlines()
+    if line.count("&") == 6 and "multicolumn" not in line and "$U$" not in line
+]
+for line, protocol in zip(rows, ["adam100", "adam100_std", "graphssl"], strict=True):
+    cells = [c.replace("\\", "").replace("$", "").strip() for c in line.split("&")[1:]]
+    expected = [
+        f"{float(by_key[(condition, protocol)][k]):{'+' if k == 'G' else ''}.2f}"
+        for condition in ["x1", "norm_matched"]
+        for k in ["U", "T", "G"]
+    ]
+    check(cells == expected)
+
 families = list(csv.DictReader((A / "fixed_family.csv").open()))
 for row in families:
     ds = row["dataset"]

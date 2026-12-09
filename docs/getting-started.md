@@ -20,6 +20,19 @@ pip install "graphssl[full]"       # faiss-cpu + viz + benchmark
     pip install graphssl
     ```
 
+!!! warning "macOS and AFGRL"
+    With the PyPI wheels, `torch`, `faiss-cpu` and `scikit-learn` each ship their own OpenMP
+    library, and two of them in one process crash: AFGRL ends with a segmentation fault.
+    Make FAISS and scikit-learn use PyTorch's copy (reinstalling them undoes it):
+    ```bash
+    SP=$(python -c "import site; print(site.getsitepackages()[0])")
+    for d in faiss/.dylibs sklearn/.dylibs; do
+      mv "$SP/$d/libomp.dylib" "$SP/$d/libomp.dylib.bundled"
+      ln -s "$SP/torch/lib/libomp.dylib" "$SP/$d/libomp.dylib"
+    done
+    ```
+    Linux is not affected.
+
 **For development:**
 ```bash
 git clone https://github.com/Simocop7/graphssl.git

@@ -1,8 +1,6 @@
-% Named version for arXiv: TMLR's own [preprint] option removes the TMLR header.
 \documentclass[10pt]{article}
 \usepackage[preprint]{tmlr}
-% Shared packages and macros for submission.tex (anonymous, TMLR) and arxiv.tex (named).
-\usepackage[hyperfootnotes=false]{hyperref} % The only footnote is the unnumbered disclosure.
+\usepackage[hyperfootnotes=false]{hyperref}
 \hypersetup{colorlinks=true, linkcolor=blue!60!black, citecolor=blue!60!black, urlcolor=blue!60!black}
 \usepackage{url}
 \usepackage{booktabs}
@@ -11,11 +9,9 @@
 \usepackage{amsmath,amssymb}
 \usepackage{tabularx}
 \usepackage{longtable}
-\usepackage{placeins}  % \FloatBarrier: keeps each appendix table in its own section
-% Table captions go above the table (TMLR template); the skip separates them from the rule.
+\usepackage{placeins}
 \usepackage{caption}
 \captionsetup[table]{position=top, skip=6pt}
-% Pages end where the text ends instead of stretching the space between paragraphs.
 \raggedbottom
 
 \graphicspath{{figures/}}
@@ -24,7 +20,6 @@
 \newcommand{\untr}{\textit{untrained}}
 
 \title{What Does Graph Self-Supervision Add\\to Node Classification?}
-
 
 \author{\name Simone Copetti \email simone.copetti@mail.polimi.it \\
       \addr NECSTLab, DEIB, Politecnico di Milano
@@ -35,38 +30,37 @@
       \name Marco D. Santambrogio \email marco.santambrogio@polimi.it \\
       \addr NECSTLab, DEIB, Politecnico di Milano}
 \newcommand{\libname}{GraphSSL}
-\newcommand{\codeurl}{ The public library is available at \url{https://github.com/Simocop7/graphssl}.}
+\newcommand{\codestatement}{The experiment code, configurations and per-seed results used in the
+  analyses are available at
+  \url{https://github.com/Simocop7/graphssl/tree/paper-release-2026-11-29}.}
 
 \begin{document}
 \maketitle
-% Shared body of submission.tex (anonymous) and arxiv.tex (named). The sections are in
-% sections/; numbers in tables and figures come from ../benchmarks/paper/figures/, generated from
-% the result files. American spelling throughout.
 
 \begin{abstract}
 A graph encoder can improve after self-supervised training without outperforming a classifier
-on fixed graph features. More subtly, its measured improvement can change without updating
-any encoder weight. We investigate what these observations allow us to conclude about the
-added value of pretraining, crossing eight objectives with three architectures for frozen
-transductive node classification. On six benchmarks, the average pretrained graph
-convolutional network improves on initialization. Its mean difference from fixed two-hop
-propagation is negative on all six, with seed intervals below zero on five, when each
-pipeline receives a validation-selected probe. This average does not
-describe a selected method: retrospective selection using search-stage validation identifies
-methods that beat a broader fixed-feature family on two graphs, evaluated on training seeds
-held out from selection.
-We then examine the measurement of the training gain itself. Recomputing BatchNorm statistics
-on the unlabeled graph, with weights fixed, reduces a short probe's excess gain over a
-regularized probe from 6.4 to 0.6 percentage points across nine dataset--architecture settings.
-On Coauthor CS, a scalar-rescaling control isolates sensitivity to embedding scale while preserving the
-available linear decision boundaries. Objective rankings are more stable across probes than
-across architectures. Convincing evidence about pretraining therefore requires both an
-architecture-matched starting point and a competitive fixed-feature alternative, together
-with the protocols and settings under which their scores were obtained.
+on fixed graph features. More subtly, its measured improvement can change without updating a
+single encoder weight. We investigate what these observations reveal about the added value of
+pretraining, crossing eight objectives with three architectures for frozen transductive node
+classification. Under a shared training recipe, the average pretrained graph convolutional
+network (GCN) improves on its initialization on six benchmarks. Yet when each pipeline receives
+a validation-selected probe, its mean difference from fixed two-step propagation is negative on
+all six, with seed intervals below zero on five. This average does not describe a method chosen
+for use: retrospective selection on search-stage validation scores identifies pipelines that
+outperform a broader fixed-feature family on two graphs, evaluated with training seeds held out
+from selection. We then examine how the training gain itself is measured. Recomputing BatchNorm
+statistics on the unlabeled graph, with weights fixed, reduces a short probe's mean excess gain
+over a regularized probe from 6.4 to 0.6 percentage points across nine dataset--architecture
+settings. In a three-seed control with Coauthor CS GCNs, matching embedding norms, which keeps
+every affine linear decision boundary attainable, reduces the short probe's measured gain from
+9.6 to 1.2 points, while probes that standardize their inputs report essentially unchanged
+gains. Objective rankings are more stable across linear probes than across architectures.
+Evaluating pretraining therefore requires both an architecture-matched starting point and a
+competitive alternative without encoder training, together with an explicit account of how
+their scores are measured.
 
 \end{abstract}
 
-% Disclose the assistance actually used in code and manuscript preparation.
 {\let\thefootnote\relax\footnotetext{The authors used Claude (Anthropic) to assist with code and writing,
 and Codex (OpenAI) to revise the manuscript. The authors take full
 responsibility for the content.}}
@@ -105,15 +99,18 @@ rankings to hyperparameters and downstream tasks. Prior work also studies
 probe normalization and inference-time BatchNorm statistics
 \citep{lee2023normalization,wu2021batchnorm}. These findings motivate a further empirical
 question: how do the references and their evaluation jointly affect the evidence attributed
-to pretraining? We address it by comparing alternative pipelines and by perturbing extraction
-and probing on the same saved models. The contribution is this controlled investigation;
-neither the reference baselines nor the arithmetic of their score differences is new.
+to pretraining? We answer it on one grid that crosses objectives with architectures, by
+comparing alternative pipelines and by intervening on the extraction and probing of the same
+saved models. These interventions show that one evaluation choice can move the two endpoints
+of a training gain unequally, and by how much. The reference baselines themselves, and the
+arithmetic relating them, are not new.
 
 The investigation proceeds from reference choice to reference measurement, then to the scope
 of the resulting conclusions. We first establish the disagreement illustrated by Cora and
 ask whether tuning, scarce training labels or different graphs change it
-(Section~\ref{sec:graph}). A validation-selected SSL method does outperform fixed propagation
-on several graphs, refining the interpretation of the objective average. We then hold weights
+(Section~\ref{sec:graph}). A validation-selected SSL pipeline does outperform fixed propagation
+on three graphs, two of them against a broader fixed-feature family, which changes what the
+objective average can be taken to mean. We then hold weights
 fixed and test how normalization statistics and embedding scale change the apparent training
 gain (Section~\ref{sec:probe}). Finally, we distinguish the stability of that gain from the
 stability of objective rankings across probes, architectures and prediction tasks
@@ -331,7 +328,8 @@ are reported separately in Appendix~\ref{app:e11}.
 The practitioner need not deploy the objective average. We retrospectively select one
 objective per graph using the mean validation score of its chosen configuration on search
 seeds 100--102. The selection never uses final seeds 0--4, whose test scores evaluate the
-chosen pipeline with E11's two-probe rule. The search itself uses the default probe.
+chosen pipeline with the same two-probe rule as the tuned averages. The search itself uses
+the default probe.
 GraphCL is selected on Cora and PubMed, exceeding propagation by
 $1.72\ [0.98,2.46]$ and $1.68\ [1.10,2.22]$ points. GraphMAE is selected on Coauthor CS,
 with a smaller advantage of $0.46\ [0.38,0.53]$ points. The selected methods trail propagation
@@ -469,19 +467,44 @@ steps raises untrained accuracy to 89.2\% and reduces the gain to 2.3 points. Gi
 The longer protocol also changes the stopping rule.
 
 \paragraph{A scale change that preserves linear decision boundaries.}
-BatchNorm can change geometry as well as scale. To separate these effects, a retrospective
-control multiplies each saved Coauthor CS GCN embedding by a positive scalar. For three
-encoder seeds and all eight objectives, we match each representation's mean node norm to
-the mean norm of the pretrained representations, using no labels. This rescales the
-untrained embeddings by about 26 times. Every original affine linear decision boundary is
-still attainable by rescaling the classifier weights inversely. Yet with the same five
-classifier initializations and 100 Adam updates, the mean training gain falls from 9.6 to
-1.2 points: untrained accuracy rises from 82.2\% to 90.6\%, while the pretrained mean stays
-at 91.8\%. Training-node standardization gives a 2.3-point gain under either scaling; the
-regularized probe gives 1.4 points under both. Appendix~\ref{app:attribution} also reports
-fixed multipliers of 0.1 and 10. Global scale alone is sufficient to produce a large
-measurement change in this example. It does not explain every effect of BatchNorm,
-particularly when recalibration changes intermediate feature geometry.
+Recalibration changes the embeddings themselves, not only their scale. To isolate scale, a
+retrospective control multiplies each saved Coauthor CS GCN embedding by one positive number.
+For three encoder seeds and all eight objectives, the number matches the representation's
+mean node norm to the mean over that seed's pretrained representations, without using labels.
+The untrained embeddings grow 24 to 26 times. Any affine decision boundary available before
+rescaling remains available after it: dividing the classifier weights by the same number
+reproduces it. A fit from a fixed initialization, with a fixed number of updates or a fixed
+weight penalty, is not invariant in this way. Table~\ref{tab:scale-main} reports the result.
+With the same five classifier initializations and 100 Adam updates, the training gain falls
+from 9.60 to 1.24 points, and only the untrained score moves. Probes that standardize
+coordinates on the training nodes remove a global scale before fitting, so they act as
+controls: they see the same inputs at either scale and report essentially the same gain. In
+this setting, changing global scale alone removes most of the short probe's measured gain.
+This does not account for every effect of recalibration, which also changes intermediate
+activations. Appendix~\ref{app:attribution} adds fixed multipliers of 0.1 and 10.
+
+\begin{table}[htb]
+  \centering\small
+  \caption{Positive rescaling of Coauthor CS GCN embeddings, without changing the encoder.
+  $U$ and $T$ are test accuracies (\%) of the untrained encoder and the mean of eight
+  pretrained objectives; $G=T-U$ in points. Three encoder seeds; each 100-step fit averages
+  five classifier initializations. Norm matching multiplies each representation by one
+  positive number chosen without labels. The ten-seed analysis of
+  Figure~\ref{fig:probe-scatter} gives a 9.5-point short-probe gain on the same graph.}
+  \label{tab:scale-main}
+  \begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{Original scale} & \multicolumn{3}{c}{Norm matched} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Probe & $U$ & $T$ & $G$ & $U$ & $T$ & $G$ \\
+\midrule
+100-step Adam & 82.25 & 91.85 & $+9.60$ & 90.60 & 91.84 & $+1.24$ \\
+Standardized, 100-step Adam & 89.24 & 91.50 & $+2.26$ & 89.24 & 91.50 & $+2.26$ \\
+Regularized (default) & 90.87 & 92.23 & $+1.36$ & 90.88 & 92.23 & $+1.35$ \\
+\bottomrule
+\end{tabular}
+
+\end{table}
 
 \paragraph{Does the effect extend beyond Coauthor CS?}
 For each dataset and backbone, we subtract the gain measured by the regularized probe from
@@ -593,13 +616,12 @@ With three training seeds per configuration, results on both tasks are descripti
 \begin{table}[htb]
   \centering\small
   \caption{Two tasks on ogbn-arxiv with the default regularized probe. Both statistics
-  conditions use the same checkpoints and Mac GPU extraction (E7). Untrained and trained
+  conditions use the same checkpoints and Mac GPU extraction. Untrained and trained
   are test accuracies (\%), the latter averaged over eight objectives. Gain is the paired
   difference in points before rounding. Graph statistics use one unlabeled pass. Each
   configuration has three seeds. Fixed propagation, computed separately on CPU, gives
   69.2\% on subjects and 39.0\% on years.}
   \label{tab:arxiv-tasks}
-  % Generated by benchmarks/paper_figures_v2.py from result files. Do not edit.
 \begin{tabular}{@{}llrrr@{\hspace{1.5em}}rrr@{}}
 \toprule
  & & \multicolumn{3}{c}{Stored statistics} & \multicolumn{3}{c}{Graph statistics} \\
@@ -653,19 +675,23 @@ positive gain under that recipe limits what one can infer from the shared-recipe
 
 The evidence for pretraining depends on the statement being made. Improvement over a matched
 initialization establishes a gain for that training procedure and evaluation. It does not
-establish an advantage over a competitive alternative without encoder training. A selected
-pipeline can provide that comparison: the validation-selected GraphCL configurations
+establish an advantage over a competitive alternative without encoder training. The tuned
+CiteSeer model separates the two most clearly: it improves by 21.5 points over its replayed
+initialization and still finishes 0.62 points below two-step propagation. A selected
+pipeline can provide the second comparison: the validation-selected GraphCL configurations
 on Cora and PubMed exceed even the expanded fixed-feature family. On Coauthor CS, the same
-expansion removes the selected method's advantage over two-step propagation. These outcomes
-make reference strength part of the empirical question, rather than a fixed judgment about SSL.
+expansion removes the selected method's advantage over two-step propagation. Reference
+strength is therefore part of the empirical question, rather than a fixed judgment about SSL.
 
-The normalization and rescaling controls then identify a difficulty within the training-gain
+The normalization and rescaling controls identify a difficulty within the training-gain
 comparison itself. Its starting point can move much more than its endpoint under the same
 measurement change. A classifier's attainable linear decision boundaries can even remain
 unchanged while its finite-budget score moves substantially. Finally, rankings that are
 stable across probes need not transfer to another architecture or task. These controlled
 contrasts delimit what a reported gain supports; they do not decompose the information in
-an embedding or identify a universal effect of self-supervised learning.
+an embedding or identify a universal effect of self-supervised learning. Nor do they depend
+on the sign of our results: an objective that exceeded every fixed reference would need the
+same two comparisons, and its measured gain the same controls.
 
 \subsection{Relation to prior work}
 \label{sec:related}
@@ -713,7 +739,6 @@ requires two separate probe fits, and changing their difference can change its i
 \citep{bouthillier2021variance,summers2021nondeterminism,pham2020variance} by estimating their
 effects on both the gain and the ordering of objectives.
 
-
 \subsection{What to report in a frozen-encoder study}
 \begin{enumerate}
   \item \textbf{State both reference comparisons.} The Cora example motivates reporting
@@ -724,8 +749,8 @@ effects on both the gain and the ordering of objectives.
   motivate reporting normalization statistics, preprocessing, probe optimizer, penalty and
   fitting budget. Calibration tests dependence on extraction; positive global rescaling
   tests classifier fitting while preserving attainable affine decision boundaries.
-  \item \textbf{Separate a selected method from summaries of a grid.} The E11 reanalysis
-  motivates reporting the validation-selection rule, held-out evaluation seeds, search
+  \item \textbf{Separate a selected method from summaries of a grid.} The objective-selection
+  analysis motivates reporting the validation-selection rule, held-out evaluation seeds, search
   budget and chosen architecture. Give the objective average and descriptive test maximum
   different labels. Transfer to another architecture or task requires evidence there.
   \item \textbf{Match uncertainty and practical magnitude to the claim.} The near-zero
@@ -745,7 +770,13 @@ comparison even when the fixed-feature pipeline is stronger.
 \label{sec:limitations}
 
 Our main evidence concerns frozen transductive encoders on predominantly homophilous graphs,
-with one primary test split per dataset. Three heterophily benchmarks extend the fixed-reference comparison. Their normalization
+with one primary test split per dataset. The existing random splits use the default probe
+and more training labels on the citation graphs. Under them the mean pretrained GCN exceeds
+two-step propagation on Cora and CiteSeer in all ten splits, and trails it on PubMed in all
+ten (Table~\ref{tab:split-sensitivity}). They show that the sign of the comparison can depend
+on the probe rule and the labeled nodes; they do not replicate the primary two-probe
+comparison, and the selected tuned pipelines were evaluated on the original splits only.
+Three heterophily benchmarks extend the fixed-reference comparison. Their normalization
 checks are descriptive; they do not replicate the full probe and ranking analyses. Two more graphs of the same benchmark,
 Tolokers and Questions, were left out for cost before any run. The label-budget follow-up
 varies training labels within the standard splits. Its primary rule retains the standard validation labels. A full-graph calibration pass assumes access to that
@@ -779,16 +810,15 @@ constructors and software, not recovered from archived initial checkpoints. We d
 reconstruct the tuned PubMed initialization across its different software environment.
 
 \paragraph{Conclusion.}
-Convincing evidence about graph pretraining must identify what improves, compared with what,
-and under which evaluation. Our selected methods sometimes exceed strong fixed features;
-our controlled interventions show why a training gain alone cannot establish that result.
-The size of a gain and the ordering of objectives then require separate checks across
-architectures and tasks. Reporting both references, absolute scores and the selection and
-measurement protocols makes these different outcomes distinguishable.
+What, then, does graph self-supervision add to frozen node classification in this study?
+Relative to its own initialization, the average pretrained GCN improves on every main graph,
+by an amount that depends on how the starting point is evaluated. Relative to fixed graph
+features, the average objective has a lower mean score on all six, while validation-selected
+pipelines exceed even a broader fixed-feature family on Cora and PubMed. Which objective is best transfers across probes more readily than across
+architectures. A reported improvement supports a claim about pretraining only when it names
+its reference and states how both endpoints were measured.
 
-
-\paragraph{Code and data.} The accompanying supplement contains the experiment code, configurations and per-seed results
-used in the analyses.\codeurl
+\paragraph{Code and data.} \codestatement
 
 \bibliography{references}
 \bibliographystyle{tmlr}
@@ -868,7 +898,6 @@ seed of GraphDINO, because the probe selects another penalty on nearly identical
   \small
   \caption{Datasets: size, raw edge homophily of the labels and the standard split. Edges are undirected pairs without self-loops. Raw homophily depends on class balance; Minesweeper has adjusted homophily near zero despite raw homophily of 0.68.}
   \label{tab:datasets}
-  % Generated by benchmarks/paper_figures_v2.py from result files. Do not edit.
 \begin{tabular}{lrrrrrrrr}
 \toprule
 Dataset & Nodes & Edges & Features & Classes & Homophily & Train & Val. & Test \\
@@ -1117,7 +1146,7 @@ probe for every representation (Appendix~\ref{app:e11}). In E1 the
   \label{tab:checks}
   \footnotesize
   \setlength{\tabcolsep}{3.2pt}
-  \resizebox{\linewidth}{!}{% Generated by benchmarks/analyze_e7_e8.py from the result files. Do not edit.
+  \resizebox{\linewidth}{!}{%
 \begin{tabular}{@{}lrrrrrrrrr@{}}
 \toprule
  & \multicolumn{7}{c}{$D$: average GCN objective minus $\hat A^2X$} & \multicolumn{2}{c}{Minus $\hat A^2X$} \\
@@ -1253,7 +1282,6 @@ reported without a rule, limits the validation set to the same per-class budget.
   (2,000 resamples of ten seed--draw pairs). The last row repeats the count with the
   validation set also limited to the indicated per-class budget.}
   \label{tab:budgets}
-  % Generated by benchmarks/paper_figures_v2.py from result files. Do not edit.
 \begin{tabular}{@{}lrrrrr@{}}
 \toprule
 Training labels per class & 1 & 2 & 5 & 10 & 20 \\
@@ -1316,7 +1344,6 @@ trained ones barely do (Section~\ref{sec:probe}).
   points.}
   \label{tab:e10}
   \footnotesize
-  % Generated by benchmarks/paper_figures_v2.py from result files. Do not edit.
 \begin{tabular}{@{}llrrrrrrr@{}}
 \toprule
  & & \multicolumn{4}{c}{Probe chosen on validation} & \multicolumn{2}{c}{Gain, our probe} & 10 splits \\
@@ -1386,7 +1413,7 @@ validation, instead of two (no rule), changes no verdict: PubMed then favors pre
   \label{tab:e11}
   \footnotesize
   \setlength{\tabcolsep}{4pt}
-  \resizebox{\linewidth}{!}{% Generated by benchmarks/paper_figures_v2.py from result files. Do not edit.
+  \resizebox{\linewidth}{!}{%
 \begin{tabular}{@{}lrrrrrlr@{}}
 \toprule
  & & \multicolumn{2}{c}{Mean of eight objectives} & & & & Lift over \\
@@ -1416,7 +1443,6 @@ on the three citation graphs the spread between the best and the worst objective
   layer, -- none) / updates.}
   \label{tab:e11-configs}
   \footnotesize
-  % Generated by benchmarks/paper_figures_v2.py from result files. Do not edit.
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
 Objective & Cora & CiteSeer & PubMed & Computers & Photo & CS \\
@@ -1528,7 +1554,7 @@ trained ones, within 7\%.
   recomputed from one pass over the graph for every model (graph); our probe, the 100-step probe
   and $k$NN; standard split, 10 seeds.}
   \label{tab:e7}
-  \resizebox{\linewidth}{!}{% Generated by benchmarks/analyze_e7_e8.py from the E7 probe files. Do not edit.
+  \resizebox{\linewidth}{!}{%
 \begin{tabular}{@{}llrrrrrrrrrr@{}}
 \toprule
  & & \multicolumn{4}{c}{Untrained encoder} & \multicolumn{6}{c}{Mean gain of the eight objectives} \\
@@ -1583,7 +1609,6 @@ eight-objective comparisons in Table~\ref{tab:checks} retain their original prob
   Default and liblinear score the same frozen embeddings. Selected chooses the probe by
   validation accuracy for each checkpoint before averaging.}
   \label{tab:e5-endpoints}
-  % Generated by benchmarks/paper_figures_v2.py from result files. Do not edit.
 \begin{tabular}{@{}llrrrr@{}}
 \toprule
 Dataset & Objective & Seeds & Default & Liblinear & Selected \\
@@ -1641,7 +1666,6 @@ momentum in BGRL, AFGRL and GraphDINO depends on the scheduled length of the run
   shared, with its interval (the quantity of the decision rule); the lift of each objective.
   Transf.: Transformer.}
   \label{tab:e3}
-  % Generated by benchmarks/paper_figures_v2.py from result files. Do not edit.
 \begin{tabular}{lrrrrrrrrr}
 \toprule
  & \multicolumn{3}{c}{Cora} & \multicolumn{3}{c}{CiteSeer} & \multicolumn{1}{c}{\begin{tabular}[b]{@{}c@{}}Amazon\\Computers\end{tabular}} & \multicolumn{1}{c}{\begin{tabular}[b]{@{}c@{}}Amazon\\Photo\end{tabular}} & \multicolumn{1}{c}{\begin{tabular}[b]{@{}c@{}}Coauthor\\CS\end{tabular}} \\
@@ -2027,7 +2051,7 @@ objective from geometry alone.
   first instead of the best one; random: the expected loss of a uniformly random choice. $k$NN:
   a sensitivity analysis, not part of the rule.}
   \label{tab:predict}
-  \resizebox{\linewidth}{!}{% Generated by benchmarks/paper_figures_v2.py from result files. Do not edit.
+  \resizebox{\linewidth}{!}{%
 \begin{tabular}{llrrrrl}
 \toprule
 Gain by & Candidate & \multicolumn{2}{c}{Mean $\rho$ [95\% interval]} & Regret & Random & Verdict (test) \\
@@ -2108,7 +2132,6 @@ sensitivity to architectural choices \citep{richemond2020byolbn}.
   using the root mean within-objective variance for $\sigma$.}
   \label{tab:reruns}
   \footnotesize
-  % Generated by benchmarks/paper_figures.py from study_reruns.md. Do not edit.
 \begin{tabular}{llrrrrrr}
 \toprule
 Data & Backbone & \begin{tabular}[b]{@{}c@{}}Mean per-seed\\difference\end{tabular} & \begin{tabular}[b]{@{}c@{}}Max per-seed\\difference\end{tabular} & \begin{tabular}[b]{@{}c@{}}Two independent\\seeds (expected)\end{tabular} & \begin{tabular}[b]{@{}c@{}}Same-seed\\correlation\end{tabular} & \begin{tabular}[b]{@{}c@{}}Max difference\\of 10-seed means\end{tabular} & \begin{tabular}[b]{@{}c@{}}Kendall $\tau$\\of means\end{tabular} \\
@@ -2164,7 +2187,7 @@ datasets more reliably than an outright win.
   recomputed from the graph. Bold marks the best SSL objective in each column.
   $\dagger$ denotes supervised encoders evaluated with the same probe.}
   \label{tab:main}
-  \resizebox{\linewidth}{!}{% Generated by benchmarks/paper_figures_v2.py from result files. Do not edit.
+  \resizebox{\linewidth}{!}{%
 \begin{tabular}{lrrrrrrrrr}
 \addlinespace[8pt]\toprule
  & \multicolumn{3}{c}{Cora} & \multicolumn{3}{c}{CiteSeer} & \multicolumn{3}{c}{PubMed} \\
@@ -2212,8 +2235,6 @@ GraphMAE & 88.6\,{\tiny\color{gray}+1.5} & 84.4\,{\tiny\color{gray}+4.1} & 85.6\
 }
 \end{table}
 
-
-
 \paragraph{Probe controls.} Table~\ref{tab:probe-ablation} gives the scaling, solver and budget controls for the six main graphs.
 
 \begin{table}[!htbp]
@@ -2224,7 +2245,7 @@ GraphMAE & 88.6\,{\tiny\color{gray}+1.5} & 84.4\,{\tiny\color{gray}+4.1} & 85.6\
   ``std.'' rows standardize the embeddings first; ``$\lambda=10^{-6}$'' is the regularized probe
   without its penalty selection.}
   \label{tab:probe-ablation}
-  \resizebox{\linewidth}{!}{% Generated by benchmarks/paper_figures_v2.py from result files. Do not edit.
+  \resizebox{\linewidth}{!}{%
 \begin{tabular}{lrrrrrrrrr}
 \addlinespace[8pt]\toprule
  & \multicolumn{3}{c}{Cora} & \multicolumn{3}{c}{CiteSeer} & \multicolumn{3}{c}{PubMed} \\
@@ -2268,10 +2289,6 @@ Regularized & 87.1 & 80.2 & 76.0 & 91.7 & 85.7 & 83.0 & 90.7 & 80.2 & 86.5 \\
 }
 \end{table}
 
-
-
-
-
 \FloatBarrier
 
 \begin{figure}[!htbp]
@@ -2286,8 +2303,6 @@ Regularized & 87.1 & 80.2 & 76.0 & 91.7 & 85.7 & 83.0 & 90.7 & 80.2 & 86.5 \\
   \label{fig:seed-halves}
 \end{figure}
 
-
-
 \begin{table}[!htbp]
   \centering
   \caption{Original evaluation on the A2 GPU. Test accuracy (\%) on ogbn-arxiv, averaged over three seeds after 50 epochs with
@@ -2295,7 +2310,7 @@ Regularized & 87.1 & 80.2 & 76.0 & 91.7 & 85.7 & 83.0 & 90.7 & 80.2 & 86.5 \\
   percentage-point gains over the corresponding untrained encoder with its initial statistics.
   For years the table shows the first of five random 50/25/25 splits.}
   \label{tab:arxiv}
-  \resizebox{\linewidth}{!}{% Generated by benchmarks/paper_figures_v2.py from result files. Do not edit.
+  \resizebox{\linewidth}{!}{%
 \begin{tabular}{llrrrrrr}
 \toprule
  &  & \multicolumn{3}{c}{Subject labels (ogbn-arxiv)} & \multicolumn{3}{c}{Year labels (arxiv-year)} \\
@@ -2337,6 +2352,5 @@ Transformer & \textit{Untrained encoder} & 54.5 & 66.4 & 52.5 & 36.2 & 38.5 & 33
 \end{tabular}
 }
 \end{table}
-
 
 \end{document}

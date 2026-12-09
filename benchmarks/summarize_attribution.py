@@ -129,6 +129,28 @@ def scale_results():
         r"Scaling & Short $U$ & Short $T$ & Short $G$ & Standardized $G$ & Regularized $G$",
         output,
     )
+    # Compact main-text version: the two label-free conditions, every probe, both endpoints.
+    probes = {
+        "adam100": "100-step Adam",
+        "adam100_std": "Standardized, 100-step Adam",
+        "graphssl": "Regularized (default)",
+    }
+    content = [
+        r"\begin{tabular}{@{}lrrrrrr@{}}",
+        r"\toprule",
+        r" & \multicolumn{3}{c}{Original scale} & \multicolumn{3}{c}{Norm matched} \\",
+        r"\cmidrule(lr){2-4}\cmidrule(l){5-7}",
+        r"Probe & $U$ & $T$ & $G$ & $U$ & $T$ & $G$ \\",
+        r"\midrule",
+    ]
+    for protocol, label in probes.items():
+        cells = [label]
+        for condition in ["x1", "norm_matched"]:
+            r = indexed.loc[(condition, protocol)]
+            cells += [f"{r.U:.2f}", f"{r['T']:.2f}", f"${r.G:+.2f}$"]
+        content.append(" & ".join(cells) + r" \\")
+    content += [r"\bottomrule", r"\end{tabular}"]
+    (FIGURES / "tab_scale_main.tex").write_text("\n".join(content) + "\n")
 
 
 def replay_results():
