@@ -15,8 +15,8 @@
 #   bash benchmarks/paper_v2.sh probe   # E2 for DATASETS (+ the raw-features row); arxiv-year
 #                                       #   reuses the ogbn-arxiv models
 #   bash benchmarks/paper_v2.sh metrics # M: representation metrics of every saved model, DATASETS
-#   bash benchmarks/paper_v2.sh represent  # analyze_representations.py over everything, then
-#                                       #   paper_figures.py (fig4, study_metrics/cka/predict)
+#   bash benchmarks/paper_v2.sh represent  # analyze_representations.py over everything; the
+#                                       #   figures are paper_figures_v2.py's
 #
 # Extra arguments go to every python call (`--device cpu`). A dataset's runs all go on one
 # machine: full-batch ones on the Mac (OMP_NUM_THREADS=3), OGB ones on the VM. E3 is its own
@@ -91,7 +91,6 @@ case "$step" in
     python benchmarks/analyze_representations.py --metrics "$OUT"/metrics/*/metrics__*.json \
       --probes "$OUT"/probes/*/probes__*.json --untrained-root "$OUT/models_untrained" \
       --out "$OUT/analysis" "$@"
-    python benchmarks/paper_figures.py --analysis "$OUT/analysis" --out "$OUT/figures"
     ;;
   *)
     echo "unknown step: $step (e1 | e3 | ogb | probe | metrics | represent)" >&2

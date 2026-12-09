@@ -1,0 +1,59 @@
+\section{Introduction}
+\label{sec:intro}
+
+Self-supervised pretraining trains a graph neural network without labels, on a task the graph
+poses itself: for example, recognizing two randomly perturbed copies of the same node as the
+same node. The trained network is then frozen. It turns every node into a vector, and a linear
+classifier learns to predict labels from these vectors using a few labeled nodes. If pretraining
+works, these vectors should serve the classifier better than what one gets without it.
+
+Better than what? Figure~\ref{fig:cora} places four answers on one accuracy line for the Cora
+citation graph. A graph convolutional network (GCN) with random weights scores 73.2\%.
+Pretraining the same network raises this to 80.1\%, on average over eight self-supervised
+methods: a gain of 6.85 points. But averaging each paper's word features with those of its
+citation neighbors, twice, scores 82.0\%, and there is nothing to train. We call these the
+propagated features. The pretrained network is better than random and worse than averaging.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\linewidth]{fig_cora_line}
+  \caption{Four representations of the Cora nodes, each scored by a linear classifier (test
+  accuracy). Squares need no training; circles are the same GCN before and after
+  self-supervised pretraining, averaged over eight methods and ten seeds. Pretraining gains
+  6.85 points over the random start and still ends 1.90 points below the propagated features.}
+  \label{fig:cora}
+\end{figure}
+
+The two baselines answer different questions. The untrained network asks whether training
+improved the network. The propagated features ask whether training a network was worth it at all,
+compared with a fixed, cheap use of the same graph. A real improvement can lose the second
+comparison. Neither baseline is new: averaging with neighbors is simplified graph convolution
+\citep{wu2019sgc}, and DGI and BGRL report untrained networks
+\citep{velickovic2019dgi,thakoor2022bgrl}. What is new is measuring both on the same models,
+on one controlled grid (eight methods, three network architectures, six standard
+node-classification graphs, one shared training recipe), testing what would overturn the result,
+and showing that the answer depends on how the baselines are measured, in our grid and in
+published results. We make three findings and one recommendation:
+\begin{itemize}
+  \item \textbf{Better than its start, rarely better than averaging} (Section~\ref{sec:graph}).
+  With the shared recipe, the average pretrained GCN beats its untrained start on all six graphs,
+  but scores below the propagated features on five and level with them on the sixth. Tuning each
+  method puts pretraining ahead only on PubMed, ten random splits of each graph put it ahead on
+  none, and no other test fixed in advance puts it ahead on more than two graphs. The official
+  code of GraphMAE and CCA-SSG does beat the propagated features, by at least a point on Cora and
+  PubMed with one probe on both sides, so this finding describes our shared and tuned recipes.
+  \item \textbf{The baselines are the fragile end} (Section~\ref{sec:probe}). Changing only how a
+  representation is measured moves the propagated features and the untrained network by 7.8 to
+  25.5 points, and the pretrained networks by less than half a point. For example, an untrained
+  network has never measured the averages its normalization layers rely on; recomputing them,
+  with every weight fixed, cuts the gain a common evaluation reports on Coauthor CS from 9.5 to
+  1.8 points. Published results show the same pattern: 18 of 30 beat the propagated features
+  under their own evaluation, which often scores those features far below a regularized probe,
+  and scoring both sides with one probe nearly halves the official code's margins.
+  \item \textbf{The winner depends on the architecture} (Section~\ref{sec:robust}). Rankings of
+  the eight methods agree across classifiers (median Kendall $\tau=0.93$) far more than across
+  architectures (0.57, as low as 0.21).
+  \item \textbf{What to report} (Section~\ref{sec:recommendations}): both baselines, how both
+  ends of each comparison were measured, and a chosen method kept apart from the average of a
+  grid.
+\end{itemize}

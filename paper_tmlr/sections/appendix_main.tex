@@ -1,0 +1,260 @@
+\section{Details behind the main text}
+\label{app:main}
+
+This appendix gives the material the main text summarizes, in its order: how results are
+averaged (Section~\ref{sec:setup}), the absolute scores and intervals of the scoreboard and the
+details of each follow-up (Section~\ref{sec:graph}), the interventions on the measurement of the
+starting point (Section~\ref{sec:probe}), and the two ogbn-arxiv tasks.
+
+\subsection{Averaging and uncertainty}
+\label{app:uncertainty}
+
+A seed fixes a run's random choices, including the initial encoder weights. We average accuracy
+over seeds for each objective, then weight all objectives equally, even when budget checks use
+only three seeds for two costly objectives on Coauthor CS. The main grids and WikiCS have ten
+matched training seeds per objective, ogbn-arxiv three. Several probe initializations on one
+checkpoint are averaged within that checkpoint. For the main comparisons we bootstrap whole seed
+indices, keeping all eight objectives and their shared untrained encoder together; the fixed
+features are scored once. Intervals are the 2.5th and 97.5th percentiles of 10{,}000 draws,
+conditional on the observed split, dataset and protocol. The rule fixed for WikiCS resampled
+seeds separately within each objective; we report its interval next to the joint one. The later
+tests (E9 to E13) use joint resampling with the 2{,}000 draws fixed in their rules. For the joint
+search, intervals condition on the selected configurations and do not repeat the search; for the
+label-budget test they resample paired seed--draw indices. Neither the objectives nor the
+datasets are sampled populations. Intervals are pointwise, without a correction for multiple
+comparisons, and the majority rules are decision criteria, not simultaneous significance tests.
+
+\subsection{The shared recipe: absolute scores and intervals}
+\label{app:shared}
+
+Table~\ref{tab:four-references} gives the absolute scores behind the first two rows of the
+scoreboard, and Figure~\ref{fig:propagation} their intervals. On Coauthor CS both baselines
+already exceed 91\%, which leaves little room to improve.
+
+\begin{table}[htb]
+  \centering\small
+  \caption{Absolute scores behind the two comparisons. Test accuracy (\%), with the
+  best-on-validation probe applied separately to each representation. The GCN columns use the
+  shared recipe and ten seeds; the pretrained column averages eight objectives. These untrained
+  encoders are not the baselines of differently configured tuned models.}
+  \label{tab:four-references}
+  \input{../benchmarks/paper/figures/tab_four_references.tex}
+\end{table}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\linewidth]{fig_gcn_baselines}
+  \caption{The first two rows of the scoreboard with their intervals. Each marker averages eight
+  objective means on a fixed split; positive values favor pretraining. Whiskers are 95\%
+  percentile intervals from resampling ten whole seeds across objectives and their shared
+  untrained encoder. Filled markers use the best-on-validation probe; open circles score every
+  representation with our probe alone (Section~\ref{sec:probe}). The panels have different
+  horizontal scales.}
+  \label{fig:propagation}
+\end{figure}
+
+\paragraph{Where the average hides a lead.}
+Five of the 48 GCN objective--dataset means exceed propagated features
+(Table~\ref{tab:absolute} and Figure~\ref{fig:individual-propagation}). Three are on PubMed, where
+the best objective leads by 1.6 points. The eight-objective mean there is $-0.17$ points, with a
+joint-seed interval of $[-0.48,+0.17]$. Excluding GraphDINO, our adaptation of a vision
+objective, turns the mean to $+0.24$ points. The bootstrap within each objective gives
+$[+0.04,+0.43]$ for that seven-objective mean; a bootstrap keeping the seven objectives together,
+computed afterwards, gives $[-0.05,+0.54]$. The sign of the point estimate survives either
+calculation, while the evidence for a positive difference depends on how shared seeds are
+handled. With all three backbones, 16 of the 144 objective--backbone--dataset means exceed
+propagated features (Table~\ref{tab:propagation}).
+
+\subsection{The follow-ups in detail}
+\label{app:followups}
+
+Figure~\ref{fig:stress} gives the intervals behind the challenge rows of the scoreboard, the
+whole label-budget grid and the heterophilous graphs. The rules are in
+Table~\ref{tab:prereg}; each appendix of the corresponding test gives the design.
+
+\begin{figure}[!htb]
+  \centering
+  \includegraphics[width=\linewidth]{fig_stress_tests}
+  \caption{Where does pretraining exceed fixed features? Every marker is a pretrained score
+  minus its baseline. Top: against $\hat A^2X$, the shared-recipe mean, the tuned objective mean
+  and one objective selected on search-stage validation scores. Both tuned estimates use final
+  seeds 0--4, and the selection of one objective was decided after the search. Whiskers
+  condition on the completed search. The shaded one-point margin belongs to the rules. Middle:
+  probes refitted with 1 to 20 training labels per class, one marker per graph; the rule needed
+  four graphs at one budget. Bottom: three heterophilous graphs, each backbone's average over
+  eight objectives against the best of $X$, $\hat A^2X$ and $[X,\hat AX,\hat A^2X]$ on validation
+  (right column), on its own horizontal scale. Minesweeper uses ROC-AUC points. Error bars in the
+  top and bottom panels are joint-seed intervals; the middle panel marks whether each
+  seed--draw interval meets the rule.}
+  \label{fig:stress}
+\end{figure}
+
+\paragraph{Tuning each objective.}
+The tuned average is higher than the shared-recipe average on every graph. The search tends to
+lift the weakest objectives most: on Cora GraphDINO gains 5.4 points over the shared recipe,
+while GraphCL, already the best, gains 1.6. Single tuned objectives exceed propagated features on
+five of the six graphs; the largest observed leads are 1.7 points on Cora and 3.0 on PubMed.
+These maxima are test results, not the outcome of a selection (Table~\ref{tab:e11}). Comparisons
+with the shared-recipe grid also change the device on three graphs; same-device, one-seed anchors
+are in Appendix~\ref{app:e11}.
+
+\paragraph{Selecting one method.}
+The selection uses the mean validation score of each objective's chosen configuration on search
+seeds 100--102, which were scored with our probe. It never uses the final seeds 0--4, whose test
+scores evaluate the chosen pipeline with the best-on-validation probe, as for the tuned averages.
+GraphCL is selected on Cora and PubMed, ahead by $1.72\ [0.98,2.46]$ and $1.68\ [1.10,2.22]$
+points; GraphMAE on Coauthor CS, ahead by $0.46\ [0.38,0.53]$. The selected method trails on the
+other three graphs (Appendix~\ref{app:attribution}). The tuned architectures differ from the
+shared one, so their training gains need their own untrained encoders. For five graphs we
+replayed the full model constructor with matching PyTorch and PyG versions and rescored both
+ends together; the archived initial states of the shared recipe check this reconstruction. The
+selected CiteSeer model gains 21.5 points over its replayed untrained encoder, which scores only
+50.1\% with the tuned architecture, and still ends 0.62 points below propagated features. PubMed
+is excluded from this comparison because its original environment differs.
+
+\paragraph{Fewer labels.}
+The probes are refitted with nested label draws, taking every available training node when a
+class has fewer. Each model seed is paired with one label draw. The probe is chosen separately for
+each representation, now also allowing our probe to standardize with the statistics of every node,
+and the standard validation set is kept. The labels used to select the probe are a separate
+resource; Appendix~\ref{app:e9} also gives the counts when the validation set is cut to the same
+budget.
+
+\paragraph{WikiCS.}
+The rule fixed the propagation depth, the probe and the decision criterion before the runs.
+$D=-0.82$; the interval of the rule (resampling seeds within each objective) is $[-0.88,-0.75]$,
+and the joint interval is in Figure~\ref{fig:propagation}. GraphCL, the closest objective, is 0.1
+points below. Prior exposure included published WikiCS results and short pilots
+(Table~\ref{tab:prereg}). Outside the rule, the 100-step probe scores the propagated features at
+74.4\% and would reverse the comparison ($D=+4.3$).
+
+\paragraph{Heterophilous graphs.}
+These graphs have low adjusted homophily; Minesweeper still has a raw edge homophily of 0.68
+because its classes are imbalanced, and it has two classes, scored by ROC-AUC. The side-by-side
+features reach 76.0\% on Roman-empire and 89.4 ROC-AUC points on Minesweeper. On Roman-empire
+and Minesweeper the Transformer comes closest to the fixed baseline, 5.6 points behind and
+$0.44\ [0.40,0.47]$ ahead, while the GCN, which also averages over neighbors, trails by 30 and 18
+points. On Amazon-ratings two-step propagation is itself the best fixed representation, and the
+three backbones trail it by 0.8 to 3.0 points. Against $\hat A^2X$ alone only Roman-empire favors
+the pretrained GCN, by 1.4 points, short of the two graphs the rule required. The untrained
+Transformer on Minesweeper reaches 90.3 ROC-AUC points, above its pretrained mean of 89.8, so even
+that lead cannot be attributed to pretraining (Appendix~\ref{app:e10}).
+
+\paragraph{A common fixed family.}
+After the heterophily result we asked whether restricting the other graphs to two propagation
+steps favors pretraining. We selected among $X$, $\hat AX$, $\hat A^2X$ and
+$[X,\hat AX,\hat A^2X]$ on validation alone, probe included, on every main graph, WikiCS and the
+three heterophilous graphs. Two-step propagation stays selected on the citation graphs, Amazon
+Computers and WikiCS. The side-by-side features raise the baseline to 94.1\% on Amazon Photo and
+94.4\% on Coauthor CS. The selected methods keep their leads on Cora and PubMed, while the
+selected Coauthor CS model ends 0.89 points below the fixed family. The three heterophily choices
+are unchanged. This analysis was decided after the results and alters no rule
+(Appendix~\ref{app:attribution}).
+
+\paragraph{Width and other checks.}
+Under the best-on-validation probe, a projection of the Cora propagated features onto 256
+principal components keeps 81.5\% accuracy, close to 82.0\% and above the mean pretrained GCN. The
+width-matched control is weaker on Amazon Computers (88.0\%) and WikiCS (78.7\%), where the mean
+pretrained GCN exceeds it (Table~\ref{tab:propagation}), so the full-width baseline matters.
+Recomputing normalization statistics and row-normalizing the input features leave the average
+below propagated features on the graphs tested. Two narrower forms of tuning, choosing the
+optimizer and learning rate or a checkpoint up to 3{,}000 steps on validation, also leave it
+below (Table~\ref{tab:checks}).
+
+\subsection{Measuring the starting point}
+\label{app:measurement}
+
+\paragraph{The intervention.}
+On a copy of the model we reset the running statistics and counters of every BatchNorm layer,
+use cumulative averaging for one unlabeled full-graph pass, then extract embeddings in evaluation
+mode. Only BatchNorm enters training mode; dropout stays off. The stored variance is the unbiased
+variance of each layer's inputs during that pass. The weights stay fixed, but the model state and
+the embeddings change. The pass uses unlabeled data, which the transductive setting makes
+available at evaluation; Appendix~\ref{app:attribution} audits the implementation.
+Figure~\ref{fig:probe-scatter} follows the Coauthor CS GCNs through it under two probes, and the
+nine many-label settings under the rule.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\linewidth]{fig_calibration_example}
+  \caption{Which score moves when the encoder's normalization statistics are recomputed? The first
+  two panels follow the same Coauthor CS GCNs through one unlabeled graph pass, with their weights
+  fixed. The upper line averages eight pretrained objectives; the lower line follows their shared
+  untrained encoder. Each panel keeps its probe fixed. Right: the 100-step probe's gain minus our
+  probe's gain for the nine Amazon/Coauthor dataset--backbone settings; thin lines show settings
+  and the thick line their mean. The right panel has its own scale and shows a difference of
+  gains.}
+  \label{fig:probe-scatter}
+\end{figure}
+
+\paragraph{Changing the classifier alone.}
+Two controls on Coauthor CS use the original embeddings, extracted with the stored statistics.
+Standardizing the coordinates before the same 100 Adam steps raises the untrained accuracy to
+89.2\% and reduces the gain to 2.3 points. Giving Adam 5{,}000 steps on unscaled embeddings, with
+the checkpoint chosen on validation, gives a 1.0-point gain; with standardization and the longer
+fit the gain is 1.8 points (Table~\ref{tab:probe-ablation}). Both the feature scale and the finite
+fitting budget matter here; the longer protocol also changes the stopping rule.
+
+\paragraph{The scale control.}
+Table~\ref{tab:scale-main} gives the full result of the rescaling of
+Section~\ref{sec:probe}. For three encoder seeds and all eight objectives, each representation is
+multiplied by one positive number that matches its mean node norm to the mean over that seed's
+pretrained representations, without labels. A fit from a fixed initialization, with a fixed
+number of steps or a fixed penalty, is not invariant to such a multiplication. Rescaling does not
+reproduce every effect of recomputing the statistics, which also changes intermediate
+activations. Appendix~\ref{app:attribution} adds fixed multipliers of 0.1 and 10. This control was
+decided after the results.
+
+\begin{table}[htb]
+  \centering\small
+  \caption{Positive rescaling of Coauthor CS GCN embeddings, without changing the encoder. $U$
+  and $T$ are the test accuracies (\%) of the untrained encoder and of the mean of eight
+  pretrained objectives; $G=T-U$ in points. Three encoder seeds; each 100-step fit averages five
+  classifier initializations. Norm matching multiplies each representation by one positive number
+  chosen without labels. The ten-seed analysis of Figure~\ref{fig:probe-scatter} gives a
+  9.5-point 100-step gain on the same graph.}
+  \label{tab:scale-main}
+  \input{../benchmarks/paper/figures/tab_scale_main.tex}
+\end{table}
+
+\paragraph{CiteSeer.}
+Across fits with zero or negligible L2 penalty, the pretrained GCNs reach 55.7 to 60.6\% on
+CiteSeer, against 66.3 to 66.7\% under the regularized fits. Even converged fits with a negligible
+penalty leave a gap, and validation selects one of the two strongest penalties for all 80
+pretrained GCN checkpoints. Label counts, features and graphs all differ between the citation
+graphs and the Amazon and Coauthor graphs, so the comparison of the two failures is descriptive.
+
+\subsection{The two ogbn-arxiv tasks}
+\label{app:arxiv-tasks}
+
+We use the official chronological split for the 40 subjects and the first random split for five
+year classes defined by quantiles \citep{lim2021linkx}. The symmetrized graph, the node features
+and the encoder checkpoints are the same for both tasks; the share of edges joining nodes with the
+same label, the number of classes, the training labels and the split all change, and their
+separate effects cannot be identified. With three training seeds per configuration, results on
+both tasks are descriptive. Only our probe is used: liblinear's cost on 90{,}941 training nodes
+ruled it out.
+
+\begin{table}[htb]
+  \centering\small
+  \caption{Two tasks on ogbn-arxiv with our probe. Both statistics conditions use the same
+  checkpoints and laptop-GPU extraction. Untrained and trained are test accuracies (\%), the
+  latter averaged over eight objectives; the gain is the paired difference in points before
+  rounding. Graph statistics use one unlabeled pass. Three seeds per configuration. Propagated
+  features, computed on the CPU, give 69.2\% on subjects and 39.0\% on years.}
+  \label{tab:arxiv-tasks}
+  \input{../benchmarks/paper/figures/tab_arxiv_tasks.tex}
+\end{table}
+
+The original evaluation ran on the A2 GPU; the recomputed statistics were scored later on a
+laptop GPU, where the stored-statistics scores repeat the A2's within 0.6 points under our probe
+(Appendix~\ref{app:e7}). Under stored statistics the mean GCN gain is $-1.0$ points on subjects
+and $+2.4$ on years; with graph statistics both are $+0.3$ (Table~\ref{tab:arxiv-tasks}).
+Recomputing raises the untrained year accuracy by two points with little change to the pretrained
+mean. For the 100-step probe on subjects it raises the untrained GCN from 46.5\% to 67.9\%. With
+the four fixed families of Appendix~\ref{app:followups}, the side-by-side features reach 41.6\% on
+years, against 39.0\% for two-step propagation; the pretrained GCN mean of 42.1\% is 0.5 points
+above, and the untrained GCN falls below (Appendix~\ref{app:attribution}). For the GIN, seven of
+eight objectives improve subject prediction and all eight end below their untrained encoder on
+years, a difference in sign that survives graph statistics. For subjects the GIN and Transformer
+orders of the objectives are nearly reversed ($\tau_b=-0.79$, Table~\ref{tab:arxiv}).

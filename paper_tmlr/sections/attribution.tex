@@ -1,0 +1,192 @@
+\FloatBarrier
+\section{Retrospective analyses of the interpretation of training gains}
+\label{app:attribution}
+
+These analyses were added after the primary results were observed. Their rules and executed
+code are documented separately from the earlier decision records. They reuse saved search
+records or frozen checkpoints; no encoder was retrained. Table~\ref{tab:prereg} and all
+original thresholds remain unchanged.
+
+\subsection{Selecting an objective without consulting final test scores}
+
+For each dataset and objective, we reconstruct the original 17-configuration search from its
+per-seed records: seed 100 ranks the configurations; the best three also use seeds 101 and
+102; their mean validation accuracy chooses a configuration. We then select the objective
+with the highest such mean validation accuracy, breaking an exact tie lexicographically by
+objective name. Only after freezing these choices do we read the final-seed evaluations.
+The final evaluation uses seeds 0--4, retaining the original validation-based choice between
+two probes. The search uses the default probe. Its recorded test scores are never inputs to
+either selection. Final seeds are independent of the search seeds, but use the same graph
+and labeled-node split.
+
+\begin{table}[htb]
+  \centering\footnotesize
+  \caption{Retrospective objective selection from E11. Search validation averages seeds
+  100--102; final test averages seeds 0--4. $D$ compares the selected pipeline with two-step
+  propagation. Oracle $D$ is the largest observed final test mean among objectives and is
+  not used for selection. Configuration IDs refer to the archived E11 search space.}
+  \label{tab:selected-pipeline}
+  \input{../benchmarks/paper/figures/tab_selected_pipeline.tex}
+\end{table}
+
+Intervals use 10{,}000 bootstrap draws of the five final seed indices, with random generator
+seed 20261129. They condition on the chosen objective and configuration, the fixed-feature
+fit, the graph and the split. They do not repeat configuration or objective selection and
+do not measure variability across labeled-node sets. The objective average, selected
+pipeline and oracle maximum are different summaries of the same search. In particular,
+PubMed's selected advantage is 1.68 points while its oracle advantage is 3.00 points.
+
+\subsection{Replaying the selected configuration's initialization}
+
+The tuned checkpoints contain their configuration and final state, but no initial state or
+initial-state hash. A fresh encoder with the same numerical seed would not by itself establish
+matching. We audit the runner: it calls \texttt{torch.manual\_seed} before constructing a
+\texttt{DataModule}, which consumes no random numbers, and then constructs the full model on
+CPU. The full constructor preserves the order of encoder and auxiliary-head initialization;
+we do not substitute an isolated encoder constructor. GraphDINO's teacher starts from the
+student encoder state, while BGRL evaluation uses the online encoder.
+
+On Cora, CiteSeer, Computers, Photo and Coauthor CS, the construction code and PyTorch/PyG
+versions match the archived run environment. For every selected objective and each of seeds
+0--4, replaying its shared-recipe constructor reproduces every tensor of the corresponding
+archived untrained encoder exactly. We then apply the same reconstruction to its chosen
+tuned configuration and score the reconstructed initialization and saved trained checkpoint
+together on CPU, with three threads and the two-probe validation rule. We also rescore the
+fixed reference. This is an audited deterministic replay, not independent evidence from
+an archived tuned initial state. PubMed used different PyTorch and PyG versions; we leave
+its tuned gain unreported rather than assume seed equivalence across those environments.
+
+\begin{table}[htb]
+  \centering\small
+  \caption{Both comparisons for the validation-selected tuned configurations, with their
+  starting points reconstructed under the audited replay. Each row averages five paired
+  seeds. Both encoder endpoints and the fixed reference are rescored together on CPU.
+  The gain interval resamples paired trained/untrained seeds.}
+  \label{tab:tuned-replay}
+  \input{../benchmarks/paper/figures/tab_tuned_replay.tex}
+\end{table}
+
+The gain is positive on all five graphs, even when the selected model remains below the
+fixed reference. These comparisons do not attribute the improvement over the shared recipe
+to any one architectural or optimization change. They measure improvement from the selected
+configuration's own reconstructed starting point.
+
+\subsection{A positive-scaling control}
+
+For Coauthor CS, we extract the saved GCN embeddings for seeds 0--2, all eight objectives
+and the shared untrained encoder, on CPU with three threads. Let $n(R)$ be a representation's
+mean node norm. For each encoder seed, the norm-matching target is the mean of $n(T)$ over
+its eight pretrained objectives. Each representation is multiplied by its target-to-norm
+ratio, computed without labels. We also apply fixed multipliers 0.1, 1 and 10. None is
+selected using validation or test accuracy. Positive global scaling changes neither the
+family of attainable affine linear boundaries nor normalized angles; it can change a
+finite-budget fit with a fixed initialization and optimizer.
+
+Each short-probe comparison uses the same five classifier seeds, Xavier-initialized weights,
+zero bias, 100 full-batch Adam updates, learning rate 0.01 and no weight decay. We repeat
+these fits after training-node coordinate standardization. At the original and norm-matched
+scales, we also fit the default standardized, validation-regularized probe. Probe repeats
+are averaged within an encoder seed before objectives and encoder seeds are averaged.
+
+\begin{table}[htb]
+  \centering\small
+  \caption{Global-scaling control on Coauthor CS GCNs. Scores and gains are in percentage
+  points; $U$ and $T$ are accuracies. ``Standardized'' uses the same short probe after
+  coordinate standardization. The final column uses the default regularized probe.
+  Dashes mark fits not run. These are descriptive three-seed means.}
+  \label{tab:scale-control}
+  \input{../benchmarks/paper/figures/tab_scale_control.tex}
+\end{table}
+
+The fixed multipliers also illustrate why selecting a favorable scale on test accuracy would
+be inappropriate: the short probe can make the same pretrained features appear to gain
+66.1 points or lose 1.7 points. Norm matching supplies a label-free, interpretable comparison;
+it reduces the original 9.6-point gain to 1.2 points. The standardized short-probe gain remains
+2.26 points across all four conditions, and the regularized gain changes by less than 0.01
+points. This control isolates global scale in one setting, not the entire effect of BatchNorm.
+The raw records include every multiplier, node norm, coordinate standard deviation,
+classifier training loss, validation/test score, checkpoint hash and executed-source hash.
+
+\subsection{Auditing the normalization intervention}
+
+Recalibration works on a deep copy, leaving the caller's parameters and buffers unchanged.
+It resets each tracked BatchNorm layer's running means, variances and batch counter, sets
+its momentum to \texttt{None}, and enables training mode only for BatchNorm. This requests
+cumulative averaging: with one full-graph batch, the stored mean and unbiased variance
+replace their reset values, rather than blend with them using the usual momentum.
+All other layers, including dropout, remain in evaluation mode, and gradients are disabled.
+After the pass, momentum settings are restored and the entire copy enters evaluation mode.
+No trainable parameter is updated. A regression test checks these properties, including
+exact parameter equality, the observed batch statistics and a batch counter of one.
+
+The graphs in these controls are processed in full; there is no neighbor sampling during
+recalibration. With several normalization layers, later layers observe the activations
+produced during the calibration pass. PyTorch uses a biased variance for normalization
+within that pass but stores the unbiased estimate for later evaluation. We therefore do not
+claim exact equality between calibration-pass and evaluation-pass activations. The operation
+uses unlabeled graph data and changes the encoder function despite leaving its weights fixed.
+
+\subsection{A common fixed-feature family}
+
+We select among $X$, $\hat AX$, $\hat A^2X$ and their side-by-side concatenation. Within each
+representation, the probe and penalty are selected on validation, then the representation
+is selected on validation; exact ties retain the listed order. The six main graphs and
+WikiCS are rescored together on CPU with three threads and both probes. E10 already contains
+all four families under both probes, so its records are reused. The year-prediction task
+retains its default probe; this extends the feature family there without introducing the
+second probe. We do not extend the subject-prediction task in this sensitivity analysis.
+
+\begin{table}[htb]
+  \centering\footnotesize
+  \caption{Retrospective fixed-feature family. Every numeric column uses that representation's
+  validation-selected probe, except arxiv-year, which uses the default probe throughout.
+  The selected family is chosen by validation, not by the largest number in this test table.
+  Minesweeper uses ROC-AUC; the others use accuracy (\%).}
+  \label{tab:fixed-family}
+  \input{../benchmarks/paper/figures/tab_fixed_family.tex}
+\end{table}
+
+The family retains two-step propagation on the three citation graphs, Computers and WikiCS,
+and retains E10's original choices. Concatenation improves the practical reference on Photo,
+Coauthor CS and year prediction. The selected Cora and PubMed objectives remain ahead;
+Coauthor CS changes from $+0.46$ against two-step propagation to $-0.89$ against the expanded
+family. This is a comparison against an alternative pipeline with a different feature width,
+not an architecture-matched control or an exhaustive search over graph filters.
+
+\subsection{What the existing alternative splits support}
+
+The archived random-split evaluations use the default standardized probe, not the primary
+two-probe selection rule. Their 10/10/80 splits also change the label counts on the citation
+graphs; arxiv-year uses five 50/25/25 splits. For each split we first average model seeds
+within an objective and then the eight objectives. Table~\ref{tab:split-sensitivity} gives
+the observed distribution over splits without treating model seeds as additional independent
+label draws. These ranges are sensitivity summaries, not confidence intervals.
+
+\begin{table}[htb]
+  \centering\small
+  \caption{Existing random-split sensitivity of the shared-recipe GCN mean, relative to
+  two-step propagation, under the default probe. Neither the label resources nor the probe
+  rule are held equal to the main validation-selected comparison on every dataset.}
+  \label{tab:split-sensitivity}
+  \input{../benchmarks/paper/figures/tab_split_sensitivity.tex}
+\end{table}
+
+The positive citation-graph differences under this probe therefore do not replicate the
+primary selected-probe result. E13 rescored the same splits with the best-on-validation probe,
+under a rule fixed in advance: pretraining is then behind on all seven graphs
+(Appendix~\ref{app:e13}). Near-zero differences also change sign across splits on
+Coauthor CS and WikiCS. On E10's ten fixed splits, retaining the fixed-feature family chosen
+on split 0 and using the default probe, the Minesweeper Transformer's advantage remains
+positive in all ten splits, ranging from 0.28 to 0.67 ROC-AUC points. The Roman-empire
+Transformer remains 3.96--4.81 points below its reference. The tuned objective-selection
+analysis has no alternative-split evaluation; its positive results remain conditional on
+the original labeled-node sets.
+
+\paragraph{Reproduction.}
+\texttt{analyze\_attribution.py} reconstructs search-only selection and split sensitivity;
+\texttt{attribution\_controls.py} runs the scaling control;
+\texttt{replay\_tuned\_initialization.py} audits and replays initial states;
+\texttt{fixed\_family\_sensitivity.py} scores the expanded feature family; and
+\texttt{summarize\_attribution.py} generates their tables. New records are separate from the
+original results and include configuration, software and source/checkpoint provenance.
+\FloatBarrier

@@ -3524,6 +3524,370 @@ chk("e10", "Roman-empire GIN gain, stored and graph statistics",
     [gin[0] - gin[1], gin[2] - gin[3]], (-13.7, 10.3))  # fmt: skip
 
 
+# --- Main text of 9 Dec 2026: Figure 3's probe rows and the margin of the best of 144 means
+chk(
+    "restructure",
+    "largest lead of any of the 144 objective-backbone means over A2X (valsel)",
+    max(e6_cell(ds, b, m) - e6_in(ds, "A2X") for ds in SIX for b in BB for m in SSL),
+    2.05,
+    2,
+)
+for ds, expected in [("Cora", (71.5, 82.0, 80.0, 80.1)), ("CiteSeer", (46.8, 72.3, 66.3, 66.8))]:
+    t_ours = np.mean([e6_cell(ds, "gcn", m, "graphssl") for m in SSL])
+    t_val = np.mean([e6_cell(ds, "gcn", m) for m in SSL])
+    a_ours, a_val = e6_in(ds, "A2X", "graphssl"), e6_in(ds, "A2X")
+    chk(
+        "restructure",
+        f"{ds}: A2X and GCN mean under our probe and valsel",
+        (a_ours, a_val, t_ours, t_val),
+        expected,
+    )
+    chk(
+        "restructure",
+        f"{ds}: change of A2X and of the GCN mean, our probe -> valsel",
+        (a_val - a_ours, t_val - t_ours),
+        {"Cora": (10.5, 0.1), "CiteSeer": (25.5, 0.4)}[ds],
+    )
+
+# --- Ties of the valsel rule: our probe's validation accuracy is single precision, liblinear's
+# double, so an exact tie is broken by rounding. Resolve ties as the rule says (ours) and compare.
+# Scores are in percent: 1e-4 is above the rounding error and below one validation node anywhere.
+_pair = E6[E6.probe.isin(["graphssl", "liblinear"])].pivot_table(
+    index=["ds", "key"], columns="probe", values=["val", "test"], aggfunc="first"
+)
+_pair = _pair.dropna()
+_tie = (_pair["val"]["liblinear"] - _pair["val"]["graphssl"]).abs() < 1e-4
+_lib_won = _tie & (_pair["val"]["liblinear"] > _pair["val"]["graphssl"])
+chk("ties", "E6: probe pairs, exact validation ties, ties that went to liblinear",
+    (len(_pair), int(_tie.sum()), int(_lib_won.sum())), (2338, 126, 60), 0)  # fmt: skip
+_fixed = _pair["test"]["liblinear"].where(
+    _pair["val"]["liblinear"] > _pair["val"]["graphssl"] + 1e-4, _pair["test"]["graphssl"]
+)
+
+
+def _d_fixed(ds):
+    t = _fixed.xs(ds, level="ds")
+    gcn = [np.mean([t[("gcn", m, k)] for k in range(10)]) for m in SSL]
+    return np.mean(gcn) - t["A2X"]
+
+
+chk("ties", "E6: largest change of D (GCN mean minus A2X) with ties resolved as the rule says",
+    max(abs(_d_fixed(ds) - (np.mean([e6_cell(ds, "gcn", m) for m in SSL]) - e6_in(ds, "A2X")))
+        for ds in [*SIX, "WikiCS"]), 0.02, 2)  # fmt: skip
+# E9-E12c rerun by valsel_ties.py with the analyses' own code (a sensitivity, not a recomputation)
+_ties = json.load(open(P + "analysis/ties/summary.json"))
+chk("ties", "E9-E11: no verdict changes with ties resolved as written",
+    [_ties[e]["same_verdict"] for e in ("e9", "e10", "e11")], [1, 1, 1], 0)  # fmt: skip
+chk("ties", "largest change of D: E9 rule rows, E10, E11, E12c",
+    [_ties["e9"]["max_abs_change_D_rule_rows"], _ties["e10"]["max_abs_change_D_rule_rows"],
+     _ties["e11"]["max_abs_change_D_rule_rows"], _ties["e12c"]["max_abs_change_D"]],
+    [0.28, 0.02, 0.08, 0.15], 2)  # fmt: skip
+chk("ties", "E9 table rows whose verdict changes: Coauthor CS, 2 labels, small validation only",
+    len([r for r in _ties["e9"]["favors_changed"] if r["backbone"] == "gcn"
+         and r["reference"] == "propagated A^2X"]), 1, 0)  # fmt: skip
+chk("ties", "... and it is that row",
+    [(r["dataset"], r["k"], r["val"]) == ("CoauthorCS", 2, "small") for r in _ties["e9"]["favors_changed"]
+     if r["backbone"] == "gcn" and r["reference"] == "propagated A^2X"], [1], 0)  # fmt: skip
+chk("ties", "E10, E11, E12c: rows or cells whose verdict changes",
+    [len(_ties["e10"]["favors_changed"]), len(_ties["e11"]["favors_changed"]),
+     len(_ties["e12c"]["favors_changed"])], [0, 0, 0], 0)  # fmt: skip
+
+
+# --- E13 (rule fixed at 7bfafe4, record corrected at 72e2ed8): the ten random splits under the
+# best-on-validation probe, recomputed from the probe files (rule: D >= 1 with lo > 0 favors).
+def e13_rows(ds):
+    rows = {}
+    for f in sorted(glob.glob(P + f"e13/probes/{ds}/probes__*.json"), key=os.path.basename):
+        d = json.load(open(f))
+        assert d["provenance"]["git"]["commit"].startswith("8f28bcf"), f
+        assert not d["provenance"]["git"]["dirty"], f
+        for r in d["rows"]:
+            if r["checkpoint"] is None:
+                rows[r["name"]] = r
+                continue
+            m = re.search(r"(models\w*)/[^/]+/gcn/(\w+)_seed(\d+)\.pt$", r["checkpoint"])
+            name = "untrained" if "untrained" in m.group(1) else m.group(2)
+            rows[(name, int(m.group(3)))] = r
+    return rows
+
+
+def e13_pick(entry, probes):
+    """(test %, probe) of the probe better on validation, the first on equal stored values."""
+    best = None
+    for p in probes:
+        fits = entry["protocols"][p]["fits"]
+        v, t = np.mean([x["val_acc"] for x in fits]), np.mean([x["test_acc"] for x in fits])
+        if best is None or v > best[0]:
+            best = (v, 100 * t, p)
+    return best[1], best[2]
+
+
+def e13_split(entry, probes):
+    return {sp["split_seed"]: e13_pick(sp, probes) for sp in entry["random_splits"]}
+
+
+E13 = {}
+for ds in [*SIX, "WikiCS"]:
+    rows = e13_rows(ds)
+    out = {}
+    for probes in [("graphssl", "liblinear"), ("graphssl",), ("liblinear",)]:
+        a = e13_split(rows["propagated A^2X"], probes)
+        t = np.array([[[e13_split(rows[(m, k)], probes)[sp][0] for sp in range(10)]
+                       for k in range(10)] for m in SSL])  # fmt: skip
+        u = np.array([[e13_split(rows[("untrained", k)], probes)[sp][0] for sp in range(10)]
+                      for k in range(10)])  # fmt: skip
+        av = np.array([a[sp][0] for sp in range(10)])
+        out[probes] = (t, u, av, sum(a[sp][1] == "liblinear" for sp in range(10)))
+    t, u, av, n_lib = out[("graphssl", "liblinear")]
+    d_s = t.mean(axis=1).mean(axis=0) - av
+    rng_ = np.random.default_rng(0)
+    draws = []
+    for _ in range(2000):
+        sp = rng_.integers(0, 10, 10)
+        se = rng_.integers(0, 10, 10)
+        draws.append((t[:, se][:, :, sp].mean(axis=1).mean(axis=0) - av[sp]).mean())
+    lo, hi = np.percentile(draws, [2.5, 97.5])
+    alone = {p[0]: (o[0].mean(axis=1).mean(axis=0) - o[2]).mean() for p, o in out.items()
+             if len(p) == 1}  # fmt: skip
+    E13[ds] = {"D": d_s.mean(), "lo": lo, "hi": hi, "neg": int((d_s < 0).sum()), "lib": n_lib,
+               "gain": (t.mean(axis=0) - u).mean(), "ours": alone["graphssl"],
+               "liblinear": alone["liblinear"]}  # fmt: skip
+_e13 = pd.DataFrame(E13).T
+chk("e13", "graphs favoring pretraining (D >= 1, lo > 0), of 7",
+    int(((_e13.D >= 1) & (_e13.lo > 0)).sum()), 0, 0)  # fmt: skip
+chk("e13", "D range: CiteSeer to Coauthor CS", (_e13.D.min(), _e13.D.max()), (-4.38, -0.54), 2)
+chk("e13", "D range in points (Section 3)", (-_e13.D.max(), -_e13.D.min()), (0.5, 4.4), 1)
+chk("e13", "argmin / argmax of D are CiteSeer / Coauthor CS",
+    [_e13.D.idxmin() == "CiteSeer", _e13.D.idxmax() == "CoauthorCS"], [1, 1], 0)  # fmt: skip
+chk("e13", "every upper bound below zero", int((_e13.hi < 0).sum()), 7, 0)
+chk("e13", "splits with D_s < 0, of 70", int(_e13.neg.sum()), 69, 0)
+chk(
+    "e13", "liblinear alone within 0.12 of D", float((_e13.liblinear - _e13.D).abs().max()), 0.12, 2
+)
+chk(
+    "e13", "our probe alone: Cora, CiteSeer", (_e13.ours["Cora"], _e13.ours["CiteSeer"]), (4.2, 7.1)
+)
+chk("e13", "A2X: liblinear chosen on N of 70 splits", int(_e13.lib.sum()), 64, 0)
+chk(
+    "e13", "training gain range: WikiCS to CiteSeer", (_e13.gain.min(), _e13.gain.max()), (0.1, 5.6)
+)
+chk("e13", "gain positive on every graph", int((_e13.gain > 0).sum()), 7, 0)
+_e13_file = pd.read_csv(P + "analysis/e13/cells.csv").set_index("dataset")
+chk("e13", "cells.csv equals the recomputation (D, lo, hi, gain)",
+    float(np.abs(_e13_file[["D", "lo", "hi", "gain"]].to_numpy()
+                 - _e13.loc[_e13_file.index, ["D", "lo", "hi", "gain"]].to_numpy(float)).max()),
+    0.0, 6)  # fmt: skip
+chk("e13", "standard split in the E13 files reproduces E6 (A2X, GCN mean), max abs difference",
+    max(max(abs(c["standard_split"]["A2X"] - e6_in(c["dataset"], "A2X")),
+            abs(c["standard_split"]["gcn_mean"]
+                - np.mean([e6_cell(c["dataset"], "gcn", m) for m in SSL])))
+        for c in json.load(open(P + "analysis/e13/results.json"))["cells"]), 0.0, 6)  # fmt: skip
+chk("ties", "E13: largest change of D with ties resolved as written; verdict unchanged",
+    [json.load(open(P + "analysis/ties/summary.json"))["e13"]["max_abs_change_D"],
+     json.load(open(P + "analysis/ties/summary.json"))["e13"]["same_verdict"]], [0.03, 1], 2)  # fmt: skip
+
+# --- E12 (rules fixed at e6338f0, correction at c48d282): published results under their own
+# protocols (E12a, E12b) and the official code (E12c), recomputed from the per-fit records in
+# benchmarks/paper/e12/. Nothing is read from the analysis: the published numbers are typed from
+# PLAN.md, every mean is taken over the individual fits, and the best-on-validation probe is
+# re-selected from the two probes' validation accuracies (liblinear only when strictly better).
+E12 = P + "e12/"
+E12_R = {
+    "DGI": {"Cora": 82.3, "CiteSeer": 71.8, "PubMed": 76.8},
+    "MVGRL": {"Cora": 86.8, "CiteSeer": 73.3, "PubMed": 80.1},
+    "GRACE": {"Cora": 83.3, "CiteSeer": 72.1, "PubMed": 86.7},
+    "GCA": {"WikiCS": 78.35, "AmazonComputers": 87.85, "AmazonPhoto": 92.53, "CoauthorCS": 93.10},
+    "BGRL": {"WikiCS": 79.98, "AmazonComputers": 90.34, "AmazonPhoto": 93.17, "CoauthorCS": 93.31},
+    "CCA-SSG": {
+        "Cora": 84.2,
+        "CiteSeer": 73.1,
+        "PubMed": 81.6,
+        "AmazonComputers": 88.74,
+        "AmazonPhoto": 93.14,
+        "CoauthorCS": 93.31,
+    },
+    "GraphMAE": {"Cora": 84.2, "CiteSeer": 73.4, "PubMed": 81.1},
+    "AFGRL": {"WikiCS": 77.62, "AmazonComputers": 89.88, "AmazonPhoto": 93.22, "CoauthorCS": 93.27},
+}
+E12_RAW = {
+    "DGI": {"Cora": 47.9, "CiteSeer": 49.3, "PubMed": 69.1},
+    "GRACE": {"Cora": 64.8, "CiteSeer": 64.6, "PubMed": 84.8},
+    "GCA": {"WikiCS": 71.98, "AmazonComputers": 73.81, "AmazonPhoto": 78.53, "CoauthorCS": 90.37},
+}
+E12_INIT = {
+    "DGI": {"Cora": 69.3, "CiteSeer": 61.9, "PubMed": 69.6},
+    "BGRL": {"WikiCS": 78.95, "AmazonComputers": 86.46, "AmazonPhoto": 92.08, "CoauthorCS": 91.64},
+}
+E12_FITS = {  # (fits, splits) of each protocol, as the rule fixes them
+    "DGI": (50, 1),
+    "MVGRL": (50, 1),
+    "GRACE": (20, 20),
+    "GCA": (20, 20),
+    "BGRL": (20, 20),
+    "GraphMAE": (20, 1),
+    "AFGRL": (20, 20),
+}
+
+
+def e12_json(path):
+    with open(E12 + path) as source:
+        return json.load(source)
+
+
+def e12_vs(record):
+    """Best-on-validation test accuracy (%) of one split, re-selected from the two probes."""
+    ours, lib = record["graphssl"], record["liblinear"]
+    return 100 * (lib["test"] if lib["val"] > ours["val"] else ours["test"])
+
+
+def e12_rep(rep, key="test"):
+    """(mean over the fits of the paper's probe, mean over the splits of valsel or None), in %."""
+    pi = 100 * np.mean([f[key] for f in rep["pi"]])
+    vs = rep.get("valsel")
+    return pi, (None if vs is None else float(np.mean([e12_vs(r) for r in vs])))
+
+
+e12_cells = {}
+for paper, by_ds in E12_R.items():
+    for ds, reported in by_ds.items():
+        doc = e12_json(f"reference/{paper}__{ds}.json")
+        assert doc["paper"] == paper and doc["dataset"] == ds and not doc["provenance"]["dirty"]
+        a2x = doc["representations"]["A2X"]
+        a_pi, a_vs = e12_rep(a2x)
+        x_pi, _ = e12_rep(doc["representations"]["X"])
+        e12_cells[paper, ds] = {"R": reported, "A": a_pi, "M": reported - a_pi, "A_vs": a_vs,
+                                "X": x_pi}  # fmt: skip
+        if paper == "GraphMAE":
+            e12_cells[paper, ds]["A_last"] = e12_rep(a2x, "last_test")[0]
+        expected = E12_FITS.get(paper) or ((20, 1) if ds in SIX[:3] else (20, 20))
+        chk("e12", f"{paper} / {ds}: fits and splits of its protocol",
+            (len(a2x["pi"]), len({f["split"] for f in a2x["pi"]})), expected, 0)  # fmt: skip
+assert len(e12_cells) == 30
+e12_fav = sorted(k for k, c in e12_cells.items() if c["M"] >= 1.0)
+chk("e12", "E12a: cells favoring the published method (M >= 1)", len(e12_fav), 18, 0)
+chk("e12", "E12a: favoring cells per paper (DGI, MVGRL, GRACE, GCA, BGRL, CCA-SSG, GraphMAE, AFGRL)",
+    [sum(p == q for q, _ in e12_fav) for p in E12_R], (3, 3, 2, 2, 0, 2, 2, 4), 0)  # fmt: skip
+assert {(p, d) for p, d in e12_fav if p in ("GRACE", "GCA", "CCA-SSG", "GraphMAE")} == {
+    ("GRACE", "Cora"),
+    ("GRACE", "CiteSeer"),
+    ("GCA", "AmazonComputers"),
+    ("GCA", "AmazonPhoto"),
+    ("CCA-SSG", "Cora"),
+    ("CCA-SSG", "PubMed"),
+    ("GraphMAE", "Cora"),
+    ("GraphMAE", "PubMed"),
+}
+chk("e12", "E12a: largest |M| of BGRL's four cells",
+    max(abs(e12_cells["BGRL", d]["M"]) for d in E12_R["BGRL"]), 0.4)  # fmt: skip
+variant = e12_json("reference/AFGRL__WikiCS__rule_text.json")["representations"]["A2X"]
+chk("e12", "E12a: AFGRL / WikiCS, M with raw (as the code) and row-normalized features",
+    (e12_cells["AFGRL", "WikiCS"]["M"], 77.62 - e12_rep(variant)[0]), (3.85, 6.07), 2)  # fmt: skip
+mae_cs = e12_cells["GraphMAE", "CiteSeer"]
+chk("e12", "E12a: GraphMAE / CiteSeer, A2X best-validation step minus last step",
+    mae_cs["A"] - mae_cs["A_last"], 1.0)  # fmt: skip
+chk("e12", "E12a: GraphMAE / CiteSeer, M at the last step", mae_cs["R"] - mae_cs["A_last"], 1.40, 2)
+chk("e12", "E12a: F with GraphMAE scored at the last step",
+    sum((c["R"] - c.get("A_last", c["A"])) >= 1.0 for c in e12_cells.values()), 19, 0)  # fmt: skip
+# E12b
+short = {"DGI", "MVGRL", "AFGRL"}
+bestval = {"GCA", "CCA-SSG", "GraphMAE"}
+lib = {"GRACE", "BGRL"}
+chk("e12", "E12b: favoring cells, short Adam probes / best-validation step / liblinear",
+    [(sum(p in g for p, _ in e12_fav), sum(p in g for p, _ in e12_cells)) for g in (short, bestval, lib)],
+    ((10, 10), (6, 13), (2, 7)), 0)  # fmt: skip
+delta = {k: c["A_vs"] - c["A"] for k, c in e12_cells.items() if c["A_vs"] is not None}
+chk("e12", "E12b: cells with valsel; A2X higher under valsel; by >= 1 point",
+    (len(delta), sum(v > 0 for v in delta.values()), sum(v >= 1.0 for v in delta.values())),
+    (23, 18, 11), 0)  # fmt: skip
+chk(
+    "e12",
+    "E12b: largest rise of A2X under valsel (GCA, Amazon Computers)",
+    max(delta.values()),
+    8.8,
+)
+assert max(delta, key=delta.get) == ("GCA", "AmazonComputers")
+gca_cs = e12_cells["GCA", "AmazonComputers"]
+chk("e12", "E12b: GCA / Amazon Computers, A2X under GCA's evaluation and under valsel",
+    (gca_cs["A"], gca_cs["A_vs"]), (80.5, 89.3))  # fmt: skip
+chk("e12", "E12b: published results >= 1 point above A2X under valsel",
+    sum(e12_cells[k]["R"] - e12_cells[k]["A_vs"] >= 1.0 for k in delta), 9, 0)  # fmt: skip
+# calibration against the baselines the papers computed themselves
+e12_cal = [(p, d, "raw", rep, e12_cells[p, d]["X"]) for p, by in E12_RAW.items()
+           for d, rep in by.items()]  # fmt: skip
+for ds, reported in E12_INIT["BGRL"].items():
+    doc = e12_json(f"calibration/BGRL_random_init__{ds}.json")
+    e12_cal.append(("BGRL", ds, "init", reported, 100 * np.mean([f["test"] for f in doc["pi"]])))
+# E12c: the official runs, valsel re-selected per seed, the rule's 2,000-draw seed bootstrap
+e12_off = {}
+for method, paper in (("dgi", "DGI"), ("graphmae", "GraphMAE"), ("ccassg", "CCA-SSG")):
+    for ds in SIX[:3]:
+        doc = e12_json(f"official/{method}__{ds}.json")
+        seeds = doc["seeds"]
+        assert sorted(s["seed"] for s in seeds) == list(range(10)), (method, ds)
+        assert not doc["provenance"]["dirty"], (method, ds)
+        for s in seeds:
+            run = e12_json(f"embeddings/{method}/{ds.lower()}/seed{s['seed']}.json")
+            assert not run["provenance"]["graphssl_dirty"], (method, ds, s["seed"])
+        tr_pi = np.array([100 * np.mean([f["test"] for f in s["trained"]["pi"]]) for s in seeds])
+        in_pi = np.array([100 * np.mean([f["test"] for f in s["init"]["pi"]]) for s in seeds])
+        tr_vs = np.array([e12_vs(s["trained"]["valsel"]) for s in seeds])
+        a = e12_cells[paper, ds]
+        idx = np.random.default_rng(0).integers(0, len(tr_vs), size=(2000, len(tr_vs)))
+        boot = tr_vs[idx].mean(axis=1) - a["A_vs"]
+        e12_off[paper, ds] = {
+            "gap": tr_pi.mean() - a["R"],
+            "init": in_pi.mean(),
+            "adv_pi": tr_pi.mean() - a["A"],
+            "D": tr_vs.mean() - a["A_vs"],
+            "lo": np.percentile(boot, 2.5),
+            "move_A": a["A_vs"] - a["A"],
+            "move_T": tr_vs.mean() - tr_pi.mean(),
+        }
+        if paper == "GraphMAE":
+            e12_off[paper, ds]["final"] = 100 * np.mean(
+                [s["official_record"]["official_probe_test_acc_trained"]["final"] for s in seeds]
+            )
+for ds, reported in E12_INIT["DGI"].items():
+    e12_cal.append(("DGI", ds, "init", reported, e12_off["DGI", ds]["init"]))
+chk("e12", "E12 calibration: baselines the papers computed (raw X, BGRL and DGI untrained)",
+    len(e12_cal), 17, 0)  # fmt: skip
+chk("e12", "E12 calibration: largest |ours - reported| (text: within 0.7)",
+    max(abs(o - r) for *_, r, o in e12_cal), 0.6)  # fmt: skip
+assert max(abs(o - r) for *_, r, o in e12_cal) < 0.7
+chk("e12", "E12c: largest |reproduction gap| under the paper's probe (text: within 0.7)",
+    max(abs(v["gap"]) for v in e12_off.values()), 0.7)  # fmt: skip
+assert max(abs(v["gap"]) for v in e12_off.values()) < 0.7
+e12_fav_off = sorted(k for k, v in e12_off.items() if v["D"] >= 1.0 and v["lo"] > 0)
+assert e12_fav_off == sorted([("CCA-SSG", "Cora"), ("CCA-SSG", "PubMed"), ("DGI", "Cora"),
+                              ("GraphMAE", "Cora"), ("GraphMAE", "PubMed")])  # fmt: skip
+chk("e12", "E12c: D_off, GraphMAE Cora / PubMed, CCA-SSG Cora / PubMed, DGI Cora",
+    [e12_off[k]["D"] for k in [("GraphMAE", "Cora"), ("GraphMAE", "PubMed"), ("CCA-SSG", "Cora"),
+                               ("CCA-SSG", "PubMed"), ("DGI", "Cora")]],
+    (3.1, 1.1, 2.7, 1.1, 2.3))  # fmt: skip
+chk("e12", "E12c: D_off, CCA-SSG CiteSeer (just short)", e12_off["CCA-SSG", "CiteSeer"]["D"],
+    0.97, 2)  # fmt: skip
+chk("e12", "E12c: mean advantage of the nine cells, paper's probe then valsel",
+    (np.mean([v["adv_pi"] for v in e12_off.values()]), np.mean([v["D"] for v in e12_off.values()])),
+    (2.5, 1.4))  # fmt: skip
+chk("e12", "E12c: mean |move| of A2X and of the retrained model, paper's probe -> valsel",
+    (np.mean([abs(v["move_A"]) for v in e12_off.values()]),
+     np.mean([abs(v["move_T"]) for v in e12_off.values()])), (2.2, 0.8))  # fmt: skip
+chk("e12", "E12c: cells where A2X moves more than the retrained model",
+    sum(abs(v["move_A"]) > abs(v["move_T"]) for v in e12_off.values()), 8, 0)  # fmt: skip
+chk("e12", "E12c: GraphMAE official runs at the last step, Cora / CiteSeer / PubMed",
+    [e12_off["GraphMAE", d]["final"] for d in SIX[:3]], (84.0, 73.3, 81.0))  # fmt: skip
+chk("e12", "E12c: A2X of the row-normalized Cora features under valsel",
+    e12_cells["DGI", "Cora"]["A_vs"], 80.4)  # fmt: skip
+e12_afgrl = []
+for ds in ("AmazonComputers", "CoauthorCS"):
+    doc = e12_json(f"official/afgrl_released__{ds}.json")
+    a = e12_cells["AFGRL", ds]
+    pi = 100 * np.mean([f["test"] for f in doc["pi"]])
+    vs = np.mean([e12_vs(r) for r in doc["valsel"]])
+    e12_afgrl.append((pi - a["A"], vs - a["A_vs"]))
+chk("e12", "E12c: AFGRL released, lead over A2X under its probe then valsel (Computers, CS)",
+    e12_afgrl, ((4.6, 0.5), (1.1, 0.5)))  # fmt: skip
+
 # ZINC scores are errors. Compare each trained encoder with its own pretraining baseline.
 zinc_expected = {
     "graphcl": (0.578, 7),

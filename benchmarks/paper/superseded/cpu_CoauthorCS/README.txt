@@ -1,0 +1,1 @@
+Coauthor CS moved to the Mac GPU (MPS) on 2026-10-26: these are the CPU runs queue A had made before it was stopped (GCN DGI 10 seeds complete, GCN GraphCL seeds 0-1). Kept as a CPU-vs-MPS replication point, not part of E1.

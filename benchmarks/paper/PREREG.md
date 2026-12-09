@@ -4,9 +4,7 @@ The rules of the analyses of the study that were fixed before the results they a
 copied verbatim, by script, from the planning file as it stood at the commit that fixed each one.
 Those commits belong to a development history that also holds private notes and is not part of
 this repository. This is the authors' own record, not an external registration. What had been seen
-by then is listed in the appendix of the paper ("Analyses fixed in advance"). In this public copy,
-six personal notes about who asked for an analysis are replaced by "[omitted]"; the rules are otherwise
-unchanged.
+by then is listed in the appendix of the paper ("Analyses fixed in advance").
 
 ## Label-free prediction test
 
@@ -52,7 +50,7 @@ Commit `2c83ccc`, 2026-10-27 05:03 UTC.
 
 > ## E4 in detail (added 2026-10-27)
 >
-> **Why.** [omitted] asked (27 Oct) where models collapse, what changes in the embeddings,
+> **Why.** The supervisor asked (27 Oct) where models collapse, what changes in the embeddings,
 > whether a model collapses at once or starts well and then loses it, and whether the optimizer
 > changes the trajectory. It also answers an objection to the whole study: every E1/E3 number is
 > an endpoint after 300 steps, and a reviewer can ask whether the ranking is a property of that
@@ -145,7 +143,7 @@ Commit `9263d36`, 2026-10-29 09:03 UTC.
 >   Amazon Photo, Coauthor CS) are the claim most exposed to "the protocol is untuned" (O1), and
 >   E3 tuned only Cora / CiteSeer, where with a GCN tuning lifts the average objective by +0.9
 >   [0.2, 1.1] (Cora) and +3.5 [2.9, 4.0] (CiteSeer). E5 tests the budget, not the learning rate.
->   [omitted]
+>   Decided with the user on 29 Oct.
 > - *Design.* E3's ten cells unchanged, its AdamW 5e-4 cell rerun as this extension's own shared
 >   cell, 300 steps, seeds 0–4, the eight objectives, **GCN only**, on the three datasets. Each
 >   dataset on the device of its E1 runs: Amazon Photo then Amazon Computers on the Mac CPU (3
@@ -184,7 +182,8 @@ Commit `6cf6db9`, 2026-11-13 17:16 UTC.
 
 > ## E6: a parameter-free reference (added 2026-11-14, fixed before any WikiCS run)
 >
-> - *Why.* A post hoc check on 13 Nov ([omitted]; analysis of saved models only) found two things the paper does not show.
+> - *Why.* A post hoc check on 13 Nov (the user asked for a review while waiting for the
+>   supervisor; analysis of saved models only) found two things the paper does not show.
 >   (1) The raw-features baseline depends on the probe: our probe standardizes the features,
 >   which hurts the sparse bag-of-words of the Planetoid graphs (raw features, Cora / CiteSeer /
 >   PubMed, ours vs liblinear: 52.6 / 47.5 / 67.0 vs 60.2 / 62.4 / 72.9, both already in the
@@ -195,7 +194,8 @@ Commit `6cf6db9`, 2026-11-13 17:16 UTC.
 >   GCN objectives on Amazon Computers, Amazon Photo and CiteSeer, seven of eight on Cora and
 >   Coauthor CS, five of eight on PubMed; 15 of the 144 SSL models (any backbone) are above it.
 >   Both are post hoc and are reported as such. FastGCL (Wang et al., arXiv 2205.00905) reported
->   untrained SGC level with BGRL on the Amazon and Coauthor graphs. [omitted]
+>   untrained SGC level with BGRL on the Amazon and Coauthor graphs. Decided with the user on
+>   14 Nov ("launch everything if useful and relevant").
 > - *Claim C10 (post hoc, six datasets).* With a GCN under the shared protocol, the average
 >   objective does not exceed logistic regression on A^2X: mean over the eight objectives of
 >   (objective − A^2X), probe chosen on validation per representation, standard split: Cora
@@ -250,7 +250,8 @@ Commit `f0fb47d`, 2026-11-19 14:46 UTC.
 
 > ## E7: normalization statistics at evaluation (added 2026-11-19, fixed before its runs)
 >
-> - *Why.* A review of the draft on 19 Nov ([omitted]) found that the untrained encoder is evaluated with the
+> - *Why.* A review of the draft on 19 Nov (the user asked for a deep analysis, then for every
+>   point to be fixed "whatever it costs") found that the untrained encoder is evaluated with the
 >   initial running statistics of its BatchNorm layers (mean 0, variance 1: in eval mode the layers
 >   leave their input unchanged), while every trained model holds statistics accumulated over its
 >   training passes. The reference therefore differs from a trained model in two ways, its
@@ -361,7 +362,8 @@ committed in the same commit (`benchmarks/paper/e11/configs.json`).
 > ## E9, E10, E11: the three edges of C10 (added 2026-11-26, fixed before their runs)
 >
 > *Why.* After the 21 Nov revision the paper rests on C10 (with a GCN, the average objective does
-> not exceed logistic regression on Â²X). [omitted]: each of the three
+> not exceed logistic regression on Â²X). The user asked (26 Nov, before a call with the
+> supervisor) for the runs that make the paper strong while keeping its focus: each of the three
 > tests below attacks C10 from the side a reviewer would take, and each can change what the paper
 > says. Nothing else is run.
 >
@@ -470,3 +472,224 @@ committed in the same commit (`benchmarks/paper/e11/configs.json`).
 >   any real run: width 1,024 ran out of the A2's memory on Amazon Computers beside the other streams.
 > - *Cost.* 28 runs per objective and dataset (17 + 6 + 5), 467 steps on average: about 12 h of A2 for
 >   PubMed and Coauthor CS each, 8 h for Amazon Computers; a few hours of Mac for the rest.
+
+## Published results under their own protocols (E12)
+
+Commit `e6338f0`, 2026-12-09 04:44 UTC. One sentence of personal notes is replaced by
+"[omitted]".
+
+> ## E12: published results under their own protocols (added 2026-12-09, fixed before its runs)
+>
+> *Why.* The arXiv version (2611.39861, 29 Nov) compares Â²X with this study's implementations. The
+> first objection of a reader who knows the literature: published results are higher (GraphMAE and
+> CCA-SSG 84.2, MVGRL 86.8 on public Cora against Â²X 82.0), so the negative D could be a property
+> of this study's recipe, not of graph SSL. The second: whether the measurement findings (the probe
+> moves a reference far more than a trained encoder) change any published comparison. [omitted] Nothing in E1–E11 is rerun or changed.
+>
+> | | Objection | Test | Changes the paper if |
+> |---|---|---|---|
+> | E12a | "published methods beat Â²X; your D is about your implementations" | each paper's own reported result against Â²X scored with that paper's own evaluation protocol | most published results exceed Â²X under their own protocols |
+> | E12c | "use the official code" | the official code of DGI, GraphMAE and CCA-SSG retrained, AFGRL's released embeddings; both sides scored with the paper's probe and with valsel | the strongest official recipes exceed Â²X with a regularized probe on both sides |
+>
+> *Papers and cells (E12a).* Eight node-level papers with a frozen linear evaluation on datasets of
+> this study; for each, its own method as printed in its own table (read from the PDFs on 9 Dec):
+> DGI (ICLR'19, Table 2) Cora / CiteSeer / PubMed 82.3 / 71.8 / 76.8; MVGRL (ICML'20, Table 2)
+> 86.8 / 73.3 / 80.1; GRACE (2020, Table 1a) 83.3 / 72.1 / 86.7; GCA (WWW'21, Table 3, the best of
+> its three variants per dataset, as the paper bolds) WikiCS / Computers / Photo / CS 78.35 / 87.85 /
+> 92.53 / 93.10; BGRL (ICLR'22, Table 3) 79.98 / 90.34 / 93.17 / 93.31; CCA-SSG (NeurIPS'21, Tables 2
+> and 3) Cora / CiteSeer / PubMed / Computers / Photo / CS 84.2 / 73.1 / 81.6 / 88.74 / 93.14 /
+> 93.31 (its CS encoder is an MLP); GraphMAE (KDD'22, Table 1) 84.2 / 73.4 / 81.1; AFGRL (AAAI'22,
+> Table 2) WikiCS / Computers / Photo / CS 77.62 / 89.88 / 93.22 / 93.27. 30 cells. Not included:
+> Coauthor Physics and ogbn-arxiv (not datasets of the study), results a paper copied from another.
+>
+> *Protocols π_p (from the official code, read on 9 Dec; commits in `e12/README.md`).*
+> - DGI: public split; features row-normalized; logistic regression = linear layer, Xavier weight,
+>   zero bias, Adam lr 0.01, no weight decay, 100 full-batch steps, test at the last step; 50 fits.
+> - MVGRL: as DGI with 300 steps and weight decay 0.01 on CiteSeer (0 elsewhere); 50 fits.
+> - GRACE: features row-normalized; embeddings L2-normalized per row; 10% of the nodes for training
+>   and 90% for test (`train_test_split`, no stratification, no validation set); one-vs-rest liblinear,
+>   C ∈ 2^-10 … 2^9 by 5-fold cross-validation on the training nodes; accuracy (= micro-F1).
+> - GCA: features row-normalized; random 10/10/80 split (permutation, no stratification), WikiCS its
+>   20 public splits; linear layer, Xavier weight, zero bias, Adam lr 0.01, no weight decay, 3,000
+>   steps (WikiCS 800), validation every 20 steps, test at the best validation (strict).
+> - BGRL: features row-normalized (WikiCS: then standardized per column, population std); embeddings
+>   L2-normalized per row; 20% of the nodes for training and 80% for test, splits drawn in sequence
+>   from `RandomState(1)`; one-vs-rest liblinear, C ∈ 2^-10 … 2^10 by 5 × `ShuffleSplit(test_size=0.5)`
+>   on the training nodes, refit on all of them; WikiCS: its 20 public splits, C on validation (strict).
+> - CCA-SSG: public split (Planetoid, row-normalized as DGL distributes it); Amazon and Coauthor raw
+>   features, random 10/10/80 split; linear layer (PyTorch default init), Adam with the README's lr2 /
+>   wd2 per dataset (Cora 1e-2 / 1e-4, CiteSeer 1e-2 / 1e-2, PubMed 1e-2 / 1e-4, Computers 1e-2 /
+>   1e-4, Photo 1e-2 / 1e-4, CS 5e-3 / 1e-4), 2,000 steps, test at the best validation (strict).
+> - GraphMAE: public split, row-normalized (DGL); linear layer (default init), Adam lr 0.01 with
+>   weight decay 1e-4 (Cora, PubMed) / 1e-2 (CiteSeer), 300 steps; the test accuracy at the best
+>   validation step (ties: the later step), "early-stopping" in its code. Its code also prints the
+>   last step's accuracy and the paper does not say which it reports: the best-validation one is used
+>   for the rule, the other is reported.
+> - AFGRL: Amazon and Coauthor raw features, WikiCS row-normalized; 20 random splits (80% test, 10%
+>   validation, the rest training; `np.random.seed(0)`), WikiCS its 20 public splits; linear layer,
+>   Xavier weight, zero bias, Adam lr 0.01, weight decay 1e-5, 100 steps, test at the last step.
+>
+> Random-split protocols are scored on 20 splits; fits that depend on a random initialization use
+> seeds 0–49 (DGI, MVGRL) or 0–19 (CCA-SSG, GraphMAE). Â²X = Â²X with Â = D̃^-1/2 (A + I) D̃^-1/2 on
+> the protocol's preprocessed features (K = 2 as in the study), followed by the protocol's own
+> treatment of embeddings (row L2 normalization for GRACE and BGRL).
+>
+> *Rule E12a.* M_pd = R_pd − A_pd, with A_pd the mean test accuracy of Â²X under π_p on dataset d. A
+> cell favors the published method when M_pd ≥ 1.0 (the study's margin; R is a published mean, so no
+> interval). F = number of the 30 cells that favor it.
+> - F ≤ 10: the paper states that C10 extends to most published results: under their own evaluation
+>   protocols, at most a third of them exceed fixed two-step propagation by one point.
+> - 11 ≤ F ≤ 19: the paper states that published results split, names the cells that exceed Â²X, and
+>   states that the reference decides the reading of published results as well.
+> - F ≥ 20: the paper states that most published results exceed Â²X under their own protocols; C10
+>   is stated for this study's shared and tuned recipes only, in the abstract and the introduction.
+>
+> *Rule E12c.* Official code at the pinned commits, its own hyperparameters (DGI `execute.py`,
+> GraphMAE `configs.yml`, CCA-SSG README commands), Cora / CiteSeer / PubMed public split, seeds 0–9,
+> CPU. Saved for each seed: the embeddings of the trained model and of the same model before any
+> update. Planetoid graphs are built from the same Planetoid files PyG reads (DGL's server was
+> unreachable on 9 Dec), with DGL's preprocessing (row-normalized features); patches limited to data
+> loading, seeding, device and saving embeddings, listed in `e12/README.md`. Each embedding is scored
+> with the paper's own probe π_p and with valsel (the study's rule: ours or liblinear, chosen on the
+> public validation set; ties: ours); Â²X of the same row-normalized features likewise.
+> D_off(m, d) = mean over seeds of (valsel accuracy of m − valsel accuracy of Â²X); 95% interval from
+> 2,000 seed resamples (seed 0). A graph favors m when D_off ≥ 1.0 and the lower bound > 0. If, for
+> GraphMAE or for CCA-SSG, at least 2 of the 3 graphs favor it, the paper states that the official
+> implementation of that method exceeds Â²X by at least one point with a regularized probe on both
+> sides on those graphs, and restricts C10 to this study's shared and tuned recipes in the abstract
+> and the introduction. Otherwise it states that, with a regularized probe on both sides, the
+> official implementations of the strongest published Planetoid recipes do not exceed Â²X by one
+> point on most of the three graphs.
+>
+> *Reported, no rule (E12b and the rest of E12c).*
+> - Δ_pd = Â²X under valsel on the same splits − Â²X under π_p, for every cell whose protocol has a
+>   validation set (all but GRACE and BGRL, whose probes are already regularized liblinear fits):
+>   how much a published probe moves the fixed reference. Also raw X under π_p and under valsel.
+> - Calibration against the baselines the papers computed themselves: raw features under π_p (DGI
+>   47.9 / 49.3 / 69.1; GRACE 64.8 / 64.6 / 84.8; GCA 71.98 / 73.81 / 78.53 / 90.37), DGI's Random-Init
+>   (69.3 / 61.9 / 69.6) with the official untrained DGI encoder, BGRL's Random-Init (78.95 / 86.46 /
+>   92.08 / 91.64) with its GCN (GCNConv → BatchNorm, momentum 0.01 → PReLU; [256, 128] on Amazon,
+>   [512, 256] on CS and WikiCS; 20 initializations, evaluation mode). A protocol matches a reported
+>   baseline when the two are within 2.0 points; F is also reported without the papers that computed
+>   baselines of their own and match none of them (papers without such a baseline stay in).
+> - M under valsel (R_pd − Â²X under valsel) wherever valsel is defined.
+> - E12c: the reproduction gap (π_p mean of the official runs − R); the training gain G and the
+>   advantage over Â²X under π_p and under valsel for DGI, GraphMAE and CCA-SSG; AFGRL's released
+>   embeddings (Computers, CS) under π_AFGRL and valsel on its 20 splits, against Â²X likewise.
+> - Not run, decided now: MVGRL's official code (dense diffusion; PubMed needs subgraph sampling;
+>   its Cora number was not reproduced by the CCA-SSG and GraphMAE authors, 83.5); the official code
+>   of GRACE, GCA and BGRL (E12a already scores their protocols; GRACE's and BGRL's probes are
+>   regularized).
+>
+> *Seen before fixing this rule:* the published tables and the official evaluation code listed above;
+> from E6, Â²X and raw X on the study's binary features under adam100 / adam5000 / liblinear / ours
+> (public split and random split 0; e.g. Â²X on Cora 77.2 / 78.5 / 82.0 / 71.5), which Claude used on
+> 9 Dec to argue for this experiment (DGI's published margin over Â²X would be +5.1 / +8.2 / +1.2
+> under its own probe on binary features); the DGL install check (a three-node graph). No score of
+> any E12 row and no official run.
+>
+> *Cost.* E12a/b: CPU, minutes per protocol except BGRL's and GRACE's cross-validated liblinear on
+> Coauthor CS (about an hour). E12c: CPU, DGI and CCA-SSG minutes per seed, GraphMAE about 2–3 min per
+> seed on Cora and 5–10 on PubMed. Mac CPU, thermal state watched.
+
+**Correction before scoring** (commit `c48d282`, 2026-12-09, with the scoring code; at that commit
+no AFGRL cell had been scored, and the only E12 numbers computed were a two-split preflight of
+the DGI, MVGRL, GRACE and GCA cells and AFGRL's released embeddings under its own protocol, used
+to check the re-implementation). As committed in PLAN.md:
+
+> π_AFGRL above says "WikiCS row-normalized". Reading AFGRL's `data.py` again while
+> re-implementing it: the `NormalizeFeatures` transform is passed to the PyG dataset object, but the
+> code saves and later loads `dataset.data`, which a PyG transform never touches, so AFGRL's WikiCS
+> features are the raw ones. The cell AFGRL / WikiCS is scored as the code does (raw features); the
+> reading of the rule's text (row-normalized) is scored too and reported next to it, with whether
+> the cell's verdict differs. Nothing else in the rule changes. Also fixed by reading the code, not
+> by any score: the row normalization of every protocol is PyG's `NormalizeFeatures` as it was in
+> the official environments (PyG <= 2.0.0: `x / max(row sum, 1)`), which equals today's version on
+> the non-negative features of every dataset but WikiCS; where the official code draws an unseeded
+> split or classifier, the seed used is listed in `benchmarks/paper/e12/README.md`.
+
+## Random splits under the probe rule of the comparison (E13)
+
+Commit `7bfafe4`, 2026-12-09 07:27 UTC. One sentence of personal notes is replaced by
+"[omitted]".
+
+> ## E13: the random splits under the probe rule of the comparison (added 2026-12-09, fixed before its runs)
+>
+> *Why.* The comparison with Â²X (C10) uses the standard splits and, for every representation, the
+> regularized probe better on validation (valsel: ours or liblinear). The only random-split numbers
+> in the paper use our probe alone, and under it the average GCN objective is ahead of Â²X on Cora
+> (+4.2) and CiteSeer (+7.1) in 10 of 10 random 10/10/80 splits (Appendix "What the existing
+> alternative splits support"). A reader can therefore object that D < 0 is a property of the public
+> Planetoid splits. The probe is the other difference: on the public split our probe alone gives
+> D = +8.5 on Cora and +19.5 on CiteSeer, valsel −1.9 and −5.5, because our probe scores the sparse
+> propagated word features low. Both differences change at once in the existing numbers. E13
+> changes only the probe: the same models, the same ten random splits, scored with valsel. [omitted]
+>
+> | | Objection | Test | Changes the paper if |
+> |---|---|---|---|
+> | E13 | "D < 0 rests on the public splits" | the ten random 10/10/80 splits of E2, every GCN model of E1 and Â²X rescored with valsel | random splits favor pretraining on one or more of the seven graphs |
+>
+> *What is scored.* The seven graphs of E9: the six main graphs and WikiCS. Models: the GCN
+> checkpoints of E1 (eight objectives × ten seeds; WikiCS: those of E6) and their untrained encoders
+> (ten seeds), with the BatchNorm statistics they hold (as in every main table); rows: raw X and
+> Â²X (K = 2, the definition of E6). Splits: the ten random 10/10/80 splits of E2, seeds 0–9,
+> generated by `compare_probes.py --random-splits 10` as before (split 0 of the Amazon and Coauthor
+> graphs is their standard split). On every split, our probe and liblinear are fitted to every row,
+> and valsel takes the one with the higher validation accuracy (ties: ours). Command, per graph:
+> `compare_probes.py --dataset <D> --protocols graphssl liblinear --random-splits 10
+> --split-protocols graphssl liblinear --raw-features --propagated 2 --checkpoints <GCN models and
+> untrained GCNs>`, output `benchmarks/paper/e13/probes/<D>/`. Laptop CPU, default thread count,
+> one graph at a time, from a clean worktree at the rule's commit. Not included: arxiv-year (no
+> liblinear on ogbn-arxiv for cost; its D is already positive, +3.1, and stated as the exception),
+> GIN and Transformer (C10 is a statement about the GCN).
+>
+> *Rule E13.* D_s = mean over the eight objectives of (mean over the ten seeds of their valsel test
+> accuracy on split s) − valsel test accuracy of Â²X on split s; D = mean of D_s over the ten splits.
+> 95% interval: 2,000 draws (numpy `default_rng(0)`); each draw resamples the ten split indices and,
+> independently, the ten seed indices (the eight objectives of a seed stay together). A graph favors
+> pretraining when D ≥ 1.0 and the lower bound > 0 (the study's margin). Over the seven graphs:
+> - none: the paper states that, under the same probe rule, the comparison holds on the random
+>   splits of all seven graphs, and that the random-split differences under our probe alone come
+>   from that probe;
+> - one to three: the comparison is stated for the standard splits; the graphs where the random
+>   splits favor pretraining are named in the abstract and in Section 3;
+> - four or more: the paper states that on random splits pretraining is ahead on most graphs, and
+>   the comparison is stated for the standard splits only, in the abstract and the introduction.
+>
+> The analysis is `benchmarks/analyze_e13.py`, committed with this rule. Before any E13 score it was
+> checked on the archived random splits with our probe alone, where it reproduces
+> `analysis/attribution/split_sensitivity.csv` exactly on the seven graphs (numbers already in the
+> paper).
+>
+> *Reported, no rule.* Per graph: the number of splits with D_s > 0; D under each probe alone; the
+> training gain G under valsel; raw X; how often valsel picks liblinear for Â²X. Reproduction checks:
+> the standard-split valsel scores of this run against E6's (same models, same probes; a difference
+> is reported, not corrected), and split 0 of the Amazon and Coauthor graphs against their standard
+> split.
+>
+> *Seen before fixing this rule:* every number of the paper, including the random-split differences
+> under our probe alone for the seven graphs and arxiv-year (mean, range, splits above zero: Cora
+> +4.2, CiteSeer +7.1, PubMed −0.8, Computers −0.6, Photo −0.7, Coauthor CS 0.0, WikiCS −0.5); the
+> standard-split valsel results (E6); E9's label budgets, which already pair valsel with other
+> training sets (1–20 labels per class, standard validation and test sets). No liblinear fit and no
+> valsel score on any random split of any graph.
+>
+> *Cost.* About 900 checkpoint × split pairs per graph (90 checkpoints × 10 splits), two probes each, plus the standard split.
+> A timing preflight after the commit (two checkpoints per graph, output discarded unread) sets the
+> schedule. Laptop CPU, thermal state watched.
+
+### Correction to the E13 record, before any E13 score was read
+
+Added to PLAN.md on 2026-12-09, after the rule's commit and before any E13 result was read; the
+rule above is unchanged.
+
+> *Correction to "Seen before" (9 Dec, written before any E13 score was read; the rule is
+> unchanged).* The last sentence above is wrong. Before the rule was committed (07:27 UTC), Claude had
+> read valsel scores of Â²X and X on random 10/10/80 splits from E12: the E12 smoke run (05:36 UTC;
+> GCA's protocol on Amazon Computers, Amazon Photo and Coauthor CS, with fewer splits than the full
+> run) and the full E12 reference cells of CCA-SSG on Amazon Computers and Amazon Photo
+> (06:43 UTC). These are other random splits (GCA's and CCA-SSG's own permutations, not E2's) and
+> contain no encoder; under valsel Â²X scored 89.4 / 93.2 / 93.6 on GCA's splits and 89.9 / 93.1
+> on CCA-SSG's, close to its standard-split scores (89.5 / 92.8 / 93.1). No E13 score had been
+> produced or read; the first E13 files (Cora, CiteSeer, written 08:14 and 08:24 UTC) were checked
+> for provenance only.

@@ -1,0 +1,659 @@
+\section{Protocol and provenance}
+\label{app:protocol}
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \caption{Experiments. SSL training never sees a label, so E2, E7 and M re-evaluate the saved
+  models of E1 without retraining. Seeds in parentheses: ogbn-arxiv (E1); GraphCL and AFGRL on
+  Coauthor CS, whose 3{,}000-step runs exceeded a cost limit fixed with the design of E5.}
+  \label{tab:design}
+  \begin{tabularx}{\linewidth}{@{}l l >{\raggedright\arraybackslash}X r@{}}
+    \toprule
+    & Varies & Levels & Seeds \\
+    \midrule
+    E1 & objective $\times$ backbone & 8 objectives, untrained encoder, 2 supervised references (not on ogbn-arxiv); GCN, GIN, Transformer; 6 datasets and ogbn-arxiv & 10 (3) \\
+    E2 & probe $\times$ split $\times$ labels & 4 linear probes (3 from other codebases, and ours), 3 controls, $k$NN on the standard split; our probe and $k$NN also on 10 random splits; ogbn-arxiv also with year labels & -- \\
+    E3 & optimizer $\times$ learning rate & AdamW $\{10^{-4}, 5\cdot10^{-4}, 10^{-3}, 5\cdot10^{-3}, 10^{-2}\}$, SGD with Nesterov momentum $\{10^{-3}, 5\cdot10^{-3}, 10^{-2}, 5\cdot10^{-2}, 10^{-1}\}$; every backbone on Cora and CiteSeer, GCN on Amazon Computers, Amazon Photo and Coauthor CS, there with one more learning rate beyond the grid where a rule fixed in advance requires it & 5 \\
+    E4 & training step & 14 steps from 0 to 300, in three optimizer cells; Cora, CiteSeer & 5 \\
+    E5 & training budget & 300 and 3{,}000 steps, the longer runs also evaluated at 300, 600, 1{,}000 and 2{,}000; GCN on Cora and the Amazon and Coauthor graphs, GIN and Transformer on Cora & 5 (3) \\
+    E6 & reference & logistic regression on the propagated features $\hat A^2X$ (fixed propagation); E1 and E2 on WikiCS, a dataset outside the six, to test it & 10 \\
+    E7 & normalization statistics & E1 encoders on the six datasets and ogbn-arxiv evaluated with the statistics stored in their normalization layers, and with statistics recomputed from one pass over the graph & -- \\
+    E8 & input features & row-normalized instead of raw features; GCN, Cora, CiteSeer, PubMed & 5 \\
+    E9 & training labels & 1, 2, 5, 10 or 20 per class; saved encoders on the six main graphs and WikiCS; standard and reduced validation sets & 10 \\
+    E10 & graph family & Roman-empire, Amazon-ratings and Minesweeper; all objectives and backbones; fixed-feature references and graph statistics & 10 \\
+    E11 & joint configuration & 16 random configurations plus the shared recipe per objective; GCN on six graphs; validation selection, then five held-out training seeds & 5 \\
+    M & -- & label-free metrics of every saved model & -- \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \caption{Shared protocol (E1, and the shared cell of E3 to E5).}
+  \label{tab:protocol}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Encoders & GCN, GIN or graph Transformer (TransformerConv), 2 layers, 256 units, batch normalization, no dropout \\
+    Training & full-batch, 300 steps (E5: also 3{,}000), AdamW, learning rate $5\cdot10^{-4}$, weight decay $10^{-5}$ \\
+    Augmentations & edge dropping 0.5 and feature masking 0.2 in each view (GraphCL, BGRL, VICReg,
+    Barlow Twins, GraphDINO); node shuffling (DGI); none (AFGRL); its own node masking (GraphMAE) \\
+    Momentum encoders & BGRL and AFGRL: cosine schedule from 0.99 to 1; GraphDINO: 0.996 (reference DINO) \\
+    GraphDINO head & teacher temperature 0.04, student temperature 0.1, center momentum 0.9 \\
+    GraphMAE & mask rate 0.5, replacement rate 0.05, learned mask token, re-masking, bias-free linear map and one-layer GAT decoder, scaled cosine error with exponent 3 (reference configuration for Cora) \\
+    Probes & see Section~\ref{sec:setup}; $k$NN with $k=5$ and cosine similarity \\
+    Splits & public Planetoid split; random split 0 (10/10/80) as the standard split of Amazon Computers, Amazon Photo and Coauthor CS; 10 random 10/10/80 splits for the split factor; ogbn-arxiv official split; arxiv-year 5 random 50/25/25 splits \\
+    Seeds & 10 per configuration (3 on ogbn-arxiv; 5 in E3--E5 and E8, with the E5 exceptions in Table~\ref{tab:design}) \\
+    Supervised reference & dropout 0.5, Adam, learning rate 0.01 ($10^{-3}$ with GIN), weight decay $5\cdot10^{-4}$,
+    best validation epoch; no normalization layer with GCN \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Every run is saved as a JSON file with per-seed metrics, the exact model configuration, the git
+commit and the package versions. Tables and figures are generated from these files by scripts, and
+numerical claims are checked by a separate script that recomputes them from
+the per-seed files without using the analysis code (\texttt{benchmarks/verify\_claims.py}). Numbers
+of other papers are quoted from those papers.
+
+We added GraphMAE during the study and introduced an optional recalculation of normalization
+statistics for E7. The run metadata flags a modified working tree for 6 of the 204 E1 files,
+11 of the 96 E5 files and most probe and metric files. On the same machine with the same thread
+count, we reproduced two seeds from each of five flagged E1 runs, and all twelve sampled probe
+scores, to the recorded precision. The sixth, AFGRL, is the exception: two reruns of the same code on the same
+machine already differ from each other, and from the flagged file by up to 0.4 points. The same
+reruns with a different number of threads give different numbers, by up to 2.2 points on one
+seed of GraphDINO, because the probe selects another penalty on nearly identical embeddings.
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \caption{Datasets: size, raw edge homophily of the labels and the standard split. Edges are undirected pairs without self-loops. Raw homophily depends on class balance; Minesweeper has adjusted homophily near zero despite raw homophily of 0.68.}
+  \label{tab:datasets}
+  \input{../benchmarks/paper/figures/tab_datasets.tex}
+\end{table}
+
+On ogbn-arxiv, the 50-epoch runs use two-hop neighbor sampling with fan-out $10 \times 10$
+and 1{,}024 seed nodes per batch. Every node serves as a seed once per epoch. The budget was
+chosen from a two-epoch timing pilot covering all objectives and backbones.
+
+\paragraph{Objectives.} We use \emph{objective} to denote a pretraining method together with the heads, augmentations
+and other components it requires. The eight include DGI, which detects shuffled node features
+\citep{velickovic2019dgi}, and GraphCL, which contrasts two augmented views
+\citep{you2020graphcl}. Our node-level GraphCL uses the contrastive loss of GRACE
+\citep{zhu2020grace}. BGRL and AFGRL learn to predict a moving target encoder, with different
+rules for forming positive pairs \citep{thakoor2022bgrl,lee2022afgrl}. VICReg and Barlow Twins
+reduce redundancy between embedding dimensions \citep{bardes2022vicreg,zbontar2021barlow}.
+GraphDINO adapts DINO's teacher--student objective to graphs \citep{caron2021dino}, and GraphMAE
+reconstructs masked node features with a graph attention decoder \citep{hou2022graphmae,velickovic2018gat}.
+
+\paragraph{Probe implementations.} On the six main datasets we use the following protocols (Table~\ref{tab:audit}).
+\begin{itemize}
+  \item \emph{100 Adam steps} (DGI, PyG-SSL): a linear layer with Xavier initialization trained
+  full-batch with Adam \citep{kingma2015adam} (learning rate 0.01, no weight decay) on the raw
+  embeddings; test accuracy after the last step. We average 20 initializations; DGI's code
+  averages 50.
+  \item \emph{5{,}000 Adam steps} (PyGCL; GCA uses the same procedure with 3{,}000): the same
+  layer and optimizer for 5{,}000 steps, test accuracy at the best validation accuracy, checked
+  every 20 steps, averaged over three probe initializations.
+  \item \emph{liblinear} (BGRL): rows L2-normalized, one-vs-rest logistic regression with
+  liblinear \citep{fan2008liblinear}, $C \in \{2^{-10}, \dots, 2^{10}\}$ chosen on validation,
+  as BGRL's code does on WikiCS (elsewhere it cross-validates on its training nodes).
+  \item \emph{Regularized} (ours): embeddings standardized with the statistics of the training
+  rows, multinomial logistic regression with an L2 penalty $\frac{\lambda}{2}\lVert W \rVert^2$,
+  fitted with L-BFGS \citep{liu1989lbfgs}. We initialize the first fit at zero and warm-start
+  each weaker penalty from the preceding fit. Each fit has a budget of 5{,}000 iterations and
+  loss evaluations. Validation accuracy selects $\lambda \in \{10, 1, \dots, 10^{-6}\}$,
+  with ties going to the stronger penalty. Unless stated otherwise, results use this probe.
+  \item \emph{$k$NN}: cosine similarity, majority vote of the $k=5$ nearest training nodes.
+\end{itemize}
+Three controls change one ingredient at a time: the two Adam probes on standardized embeddings,
+and the regularized probe with a negligible penalty ($\lambda = 10^{-6}$). All of them score the
+standard split; the regularized probe and $k$NN also score ten random 10/10/80 splits, and on the
+Amazon and Coauthor graphs the standard split is the first of the ten and is counted once.
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \caption{Linear-evaluation protocols in reference implementations of graph SSL, read from their
+  code on 2026-10-24 (linked revisions). The selection column describes the code path for the indicated task and split.}
+  \label{tab:audit}
+  \begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}p{4.1cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Codebase & Classifier and budget & Features and regularization & Model selection \\
+    \midrule
+    DGI (\coderevision{PetarV-/DGI}{61baf67}{execute.py}) & Adam, 100 steps, 50 runs & raw; no weight decay & last step \\
+    PyG-SSL (\coderevision{iDEA-iSAIL-Lab-UIUC/pyg-ssl}{7ab0f64}{src/evaluation/logistic_regression.py}) & Adam, 100 steps, 50 runs by default & raw; no weight decay & last step; without masks, validation = test \\
+    DIG (\coderevision{divelab/DIG}{21476b0}{dig/sslgraph/evaluation/eval_node.py}) & Adam, 300 steps & raw; no weight decay & pretraining epoch and learning rate by \textbf{test} accuracy \\
+    GraphMAE (\coderevision{THUDM/GraphMAE}{b14f080}{graphmae/evaluation.py}) & Adam, 300 steps (600 on ogbn-arxiv) & raw; weight decay fixed per dataset & last step and best validation, both reported \\
+    PyGCL (\coderevision{PyGCL/PyGCL}{aa238b3}{GCL/eval/logistic_regression.py}) & Adam, 5{,}000 steps & raw; no weight decay & best validation, every 20 steps \\
+    GCA (\coderevision{CRIPAC-DIG/GCA}{0f17497}{train.py}) & Adam, 3{,}000 steps (800 on WikiCS) & raw; no weight decay & best validation, every 20 steps \\
+    GRACE (\coderevision{CRIPAC-DIG/GRACE}{b3b5ac3}{eval.py}) & liblinear, one-vs-rest & L2-normalized; $C$ by 5-fold cross-validation & cross-validation on a random 10\% training split \\
+    BGRL (\coderevision{nerdslab/bgrl}{60f9f19}{bgrl/logistic_regression_eval.py}) & liblinear, one-vs-rest & L2-normalized; $C$ on validation (WikiCS) or by cross-validation & validation (WikiCS); otherwise cross-validation on a random 20\% split \\
+    \midrule
+    Ours & L-BFGS, up to 5{,}000 iterations & standardized; $\lambda$ on validation & validation \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Validating the implementation.}
+With a 256-unit encoder and supervised training adapted from \citet{kipf2017gcn},
+our classification head reaches 81.4, 69.5 and
+78.4\% on Cora, CiteSeer and PubMed, 0.1 to 0.8 points below the published 81.5, 70.3 and 79.0.
+With the BGRL pretraining recipe and our regularized probe on ogbn-arxiv, our BGRL reaches 71.3\% test accuracy over
+three seeds against the published 71.6, and the same untrained encoder 69.5 against 68.9
+(Appendix~\ref{app:arxiv}). GraphMAE follows its reference code, and the test suite checks each
+of its components (masking, re-masking before the decoder, the loss on the masked nodes against
+the clean features); each check was verified to fail when its component is removed. Every
+objective is trained with every backbone in the test suite of the library, which also checks
+that edge features reach the encoder and that saved models reproduce their embeddings.
+
+\paragraph{Hardware.}
+For encoder training in E1 we use a laptop CPU for the citation and
+Amazon graphs, its GPU for Coauthor CS, and an NVIDIA A2 GPU for ogbn-arxiv and for E3 on Cora and
+CiteSeer. E3 on the Amazon and Coauthor graphs runs on the device of their E1 runs, where its
+shared cell reproduces every E1 seed to within 0.07 points on the Amazon graphs (laptop CPU) and
+0.16 on Coauthor CS (laptop GPU); E5 runs on the laptop GPU (Cora, Amazon Photo) and on the A2
+(Amazon Computers, Coauthor CS); E7 and E8 run on the laptop CPU (E7 on ogbn-arxiv on its GPU),
+and E7 scores both kinds of statistics in the same runs. The device is therefore confounded with
+the dataset. Appendix~\ref{sec:seeds} measures what a change of device does to the same seeds:
+the mean absolute accuracy difference ranges from 0.59 to 1.88 points across the four
+dataset--backbone pairs, with ranking agreement from 0.71 to 1.00. The runs span several commits, since the study
+grew while it ran (above).
+
+\FloatBarrier
+\section{Analyses fixed in advance}
+\label{app:prereg}
+
+Table~\ref{tab:prereg} lists the analyses reported here whose rules were committed before the results they
+apply to, with the commit that fixed them, the time the first of those results was written, and
+what had been seen by then. The prespecified rules are reproduced in
+\texttt{benchmarks/paper/PREREG.md}. They are the authors' own record, not an external registration:
+the commits belong to a development history that also holds private notes and is not part of the
+released repository. The rules of E9 to E13 are evaluated in Section~\ref{sec:stress} and
+detailed in Appendices~\ref{app:e9}, \ref{app:e10}, \ref{app:e11}, \ref{app:e12}
+and~\ref{app:e13}. Where the record of what had been seen proved incomplete, a correction was
+committed before the affected results were read; the table includes it.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}p{1.7cm} l >{\raggedright\arraybackslash}p{1.7cm} >{\raggedright\arraybackslash}p{7.9cm}@{}}
+  \caption{Analyses fixed in advance. Times in UTC; commits of the development history.}
+  \label{tab:prereg}\\
+    \toprule
+    Analysis & Fixed & Commit & First data & Seen before \\
+    \midrule
+    \endfirsthead
+    \toprule
+    Analysis & Fixed & Commit & First data & Seen before \\
+    \midrule
+    \endhead
+    Label-free prediction test & 2026-10-26 04:05 & \texttt{0bd9039} & 2026-10-27 19:37 & development datasets (Cora, CiteSeer); earlier benchmark runs of seven objectives on PubMed (GCN, GIN: accuracy, untrained encoder, effective rank) and one GIN seed on ogbn-arxiv; effective rank of DGI with a GCN on PubMed and Amazon Photo. No CKA distance or smoothing on a test dataset \\
+    E4 trajectory definitions & 2026-10-27 05:03 & \texttt{2c83ccc} & 2026-10-27 05:06 & E3 endpoints, one pilot trajectory \\
+    E5 decision rule (budget) & 2026-10-28 06:33 & \texttt{63396cc} & 2026-10-28 06:36 & E1 and E4 (300 steps); 3{,}000-step ablations of BGRL, Barlow Twins and GraphDINO on Cora and CiteSeer; nothing beyond 300 steps on the Amazon and Coauthor graphs \\
+    E3 decision rule (Amazon, Coauthor) & 2026-10-29 09:03 & \texttt{9263d36} & 2026-10-29 09:12 & E3 on Cora and CiteSeer; E1 on the three graphs \\
+    E6 test on WikiCS & 2026-11-13 17:16 & \texttt{6cf6db9} & 2026-11-13 18:03 & everything on the six datasets and ogbn-arxiv, including the comparison with $\hat A^2X$; FastGCL's results on WikiCS; a 3-step run of two objectives and, after the commit, 30-step timing runs of two objectives on WikiCS (76.6 to 79.1\% under our probe). No input-feature row and no 300-step model on WikiCS \\
+    E7 rules (normalization statistics) & 2026-11-19 14:46 & \texttt{f0fb47d} & 2026-11-19 15:09 & everything above; the untrained encoders alone under both statistics on Cora, CiteSeer (seeds 0--2), Amazon Computers and Coauthor CS (seeds 0--1), in a diagnostic that motivated E7. No trained model under recomputed statistics, nothing on PubMed, Amazon Photo or ogbn-arxiv; after the commit, a preflight of two checkpoints per dataset \\
+    E8 rule (row-normalized features) & 2026-11-19 14:46 & \texttt{f0fb47d} & 2026-11-19 14:54 & no model trained on row-normalized features under the shared protocol; SGC's published accuracies on $\hat A^2X$ \\
+    E9 label budgets & 2026-11-26 06:03 & \texttt{8afa4a5} & 2026-11-26 07:13 & E1--E8 and a Cora smoke run with three label draws. Its scaling sensitivity motivated the all-node standardization option. The PCA comparison was planned before the smoke run. \\
+    E10 heterophilous graphs & 2026-11-26 06:03 & \texttt{8afa4a5} & 2026-11-26 08:58 & E1--E8; dataset statistics and per-step timings, with no score of any encoder; the input-feature rows of Tolokers in a smoke run; the published results of \citet{platonov2023heterophily} \\
+    E11 joint tuning & 2026-11-26 06:03 & \texttt{8afa4a5} & 2026-11-26 06:56 & every result of E1--E8 on the six graphs; per-step timings; a first draw with widths up to 1{,}024, replaced before any real run after it ran out of GPU memory in a 3-step preflight, with no score read \\
+    E12 published results & 2026-12-09 04:44 & \texttt{e6338f0} & 2026-12-09 04:55 & every result of E1--E11; the published tables and the official evaluation code of the eight papers; $\hat A^2X$ and $X$ on the study's binary features under four probes (E6, public split and random split 0); a three-node check of the DGL installation. No E12 score and no official run. A correction (AFGRL's WikiCS features are the raw ones, as its code loads them) was committed at \texttt{c48d282} (05:06), before any AFGRL score \\
+    E13 random splits & 2026-12-09 07:27 & \texttt{7bfafe4} & 2026-12-09 08:14 & every result above, including the random-split differences under our probe alone; best-on-validation scores of $\hat A^2X$ and $X$ on other random 10/10/80 splits from E12 (GCA's and CCA-SSG's protocols on the Amazon and Coauthor graphs, no encoder), recorded by a correction before any E13 score was read (\texttt{72e2ed8}); after the commit, a timing preflight whose scores were deleted unread \\
+    \bottomrule
+\end{longtable}
+}
+
+\paragraph{Exact ties of the best-on-validation probe.} The rules give a validation tie to our
+probe. Our probe records validation accuracy in single precision and liblinear in double, so when
+both classify the same validation nodes correctly the analyses compared rounding errors and gave
+some ties to liblinear: in E6, 60 of the 126 ties among 2{,}338 pairs. Resolving them as written
+changes no verdict. $D$ moves by at most 0.02 points in E6 and E10, 0.03 in E13, 0.08 in E11,
+0.15 in E12 and 0.28 in the rule rows of E9. The only count that changes lies outside the rules: in the last row
+of Table~\ref{tab:budgets}, Coauthor CS no longer favors pretraining at two labels per class. We
+report the analyses as committed.
+
+\FloatBarrier
+\section{E6: the propagated features, and WikiCS}
+\label{app:e6}
+
+\begin{table}[htb]
+  \centering\small
+  \caption{Test accuracy (\%) for the four representations, with the validation rule of
+  Figure~\ref{fig:propagation}. The pretrained columns give the mean and range of the eight
+  objective means over ten seeds. The maximum describes the observed test scores and would
+  require a separate selection rule for deployment. The last column counts objective means
+  strictly above propagation before rounding.}
+  \label{tab:absolute}
+  \input{../benchmarks/paper/figures/tab_reference_accuracies.tex}
+\end{table}
+
+\paragraph{Why it was added.} After the results of the six datasets were in, we scored their input
+features three more ways: propagated once and twice over the normalized adjacency ($\hat A X$,
+$\hat A^2X$) and as the first 256 principal components of $\hat A^2X$, which has the width of the
+encoders and uses no labels. Every input-feature row and every model on these six datasets is scored with our probe and
+with liblinear, and the comparison uses the one better on validation for each representation
+(ties favor ours). On sparse bag-of-words features, solver and preprocessing choices make a
+substantial difference. The raw features of Cora, CiteSeer and PubMed reach 52.6, 47.5 and 67.0\% under our
+probe and 60.2, 62.4 and 72.9\% under liblinear. Those numbers, and the comparison of
+Table~\ref{tab:propagation} on the six datasets, were obtained after the fact. An early
+exploratory number in the plan mixed up a trained and an untrained BGRL row that shared a name;
+it was corrected by identifying every model by its checkpoint. The WikiCS rule did not depend
+on it.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Fixed propagation followed by a fitted linear classifier. Test accuracy (\%), standard split, each row scored with
+  the regularized probe (ours or liblinear) that is better on validation: logistic regression on
+  the raw features, on the features propagated twice over the normalized adjacency ($\hat A^2X$)
+  and on their first 256 principal components; the untrained GCN and the eight GCN objectives
+  (mean, and range over objectives) over 10 seeds. $D$: the average GCN objective minus $\hat
+  A^2X$, with its original 95\% interval (seeds resampled within each objective). Last column: trained models of any backbone above
+  $\hat A^2X$. ogbn-arxiv and its year labels (arxiv-year): our probe only, three seeds; the
+  dense features of ogbn-arxiv have fewer than 256 dimensions, so no PCA. WikiCS is the prespecified follow-up. The ogbn-arxiv feature rows use CPU and encoder rows use the A2 GPU.}
+  \label{tab:propagation}
+  \resizebox{\linewidth}{!}{\input{../benchmarks/paper/figures/tab_propagation.tex}}
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{fig_propagation}
+  \caption{Individual GCN objectives under the probe-selection rule of
+  Figure~\ref{fig:propagation} on the six main graphs and WikiCS. Both ogbn-arxiv tasks use
+  only the default standardized probe and three training seeds. Each marker is one objective's mean accuracy relative to
+  propagated features. The gray bar is the untrained GCN and the black tick is the average
+  across objectives with its 95\% seed-bootstrap interval.}
+  \label{fig:individual-propagation}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \caption{GCN test accuracy minus accuracy on $\hat A^2X$, in percentage points. The first
+  seven columns average over eight objectives, or seven objectives when GraphDINO is excluded. Dashes mark settings we did
+  not run. The last two columns give the best individual objective under the shared protocol
+  and a supervised GCN trained with the standard recipe. E3 selects the optimizer and learning
+  rate on validation, and E5 selects a checkpoint from a 3{,}000-step run on validation. Both
+  use our default probe for the models and the validation-selected fixed reference. E11 selects
+a joint configuration per objective on validation, five seeds, with the validation-selected
+probe for every representation (Appendix~\ref{app:e11}). In E1 the
+  six dataset means for pretrained GCNs differ by less than half a point between the two
+  regularized probes. This empirical bound concerns E1. E7 recomputes normalization statistics. E8 applies
+  row normalization to the inputs of both pipelines.}
+  \label{tab:checks}
+  \footnotesize
+  \setlength{\tabcolsep}{3.2pt}
+  \resizebox{\linewidth}{!}{\input{../benchmarks/paper/figures/tab_c10_checks.tex}}
+\end{table}
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Sensitivity of the propagation comparison to the probe. Each protocol scores both
+  the features and the frozen GCNs. Selected chooses between the default standardized probe
+  and row-normalized liblinear by validation accuracy for each representation. Pretrained
+  is the equally weighted mean over the eight objectives.}
+  \label{tab:probe-sensitivity}
+  \input{../benchmarks/paper/figures/tab_probe_sensitivity.tex}
+\end{table}
+
+\paragraph{The test.} Before the full training runs, we specified a test on WikiCS \citep{mernyei2020wikics}
+(11{,}701 nodes, dense 300-dimensional features, edge homophily 0.65; its public split 0 as the
+standard split), with E1 and E2 there as on the other datasets (eight objectives, the untrained
+encoder and the supervised references, three backbones, 10 seeds, all on one laptop CPU). The
+quantity is $D$, the average over the eight GCN objectives of the seed-mean test accuracy minus
+that of $\hat A^2X$, with a seed bootstrap; $K=2$ was fixed, not chosen. If $D \ge 1$ point with
+an interval above zero, the comparison is reported for the six datasets only, with WikiCS as the
+counterexample. WikiCS also enters the later label-budget analysis (E9).
+
+\paragraph{Result.} $D = -0.82$ points, with a 95\% interval of $-0.88$ to $-0.75$ (the rule's
+bootstrap, within each objective; the joint interval is in Figure~\ref{fig:propagation}): the comparison
+favors propagation on this additional graph (Table~\ref{tab:e6}). None of the eight GCN
+objectives is above $\hat A^2X$; the closest, GraphCL, is 0.1 points below it, and GraphMAE is
+also below the untrained GCN. Nor is any of the 24 trained models of the three backbones
+(Table~\ref{tab:propagation}): the best with a GIN, GraphCL, reaches 78.7\%, and the best with the
+Transformer, AFGRL, 79.2\%. $D$ is $-0.6$ under our probe alone, $-0.8$ under liblinear, and
+$-0.5$ on the ten random splits under our probe. The supervised GCN trained with the standard
+recipe is 0.2 points below $\hat A^2X$ as well. Training adds 0.6 points to the GCN on average,
+similar to the Amazon and Coauthor graphs (0.3 to 1.3). On these dense features the two probes nearly
+agree on the raw features (71.9 and 72.2\%, against 47.5 and 62.4\% on CiteSeer), so the probe choice has a much smaller effect on the raw-feature baseline here. The rule
+does not cover the 100-step probe: under it $\hat A^2X$ reaches only 74.4\% and every objective is
+above it ($D = +4.3$), so this comparison, like the gains of Section~\ref{sec:probe}, depends on the probe protocol.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{WikiCS, the quantities of the E6 rule. Test accuracy (\%), GCN, mean over 10 seeds
+  ($\pm$ standard deviation under the probe chosen on validation, the probe of the rule); the
+  input-feature rows have no seed. $-\,\hat A^2X$: difference from $\hat A^2X$ under that probe.
+  Last column: our probe on ten random 10/10/80 splits. $\dagger$~Encoders trained on the labels
+  of the standard split, not ranked; their random-split accuracy is not shown, since those splits
+  test on nodes whose labels the encoder saw.}
+  \label{tab:e6}
+  \input{../benchmarks/paper/figures/tab_e6_wikics.tex}
+\end{table}
+
+\paragraph{Planned on the A2, run on a laptop.} The rule placed WikiCS on the A2 GPU. Its preflight
+showed every run dominated by the evaluation on the CPU of the shared machine (90 to 118 seconds per
+3-step model, against 1.7 on the laptop), so before any real run WikiCS was moved whole to the
+laptop CPU; the rule was not changed.
+
+\FloatBarrier
+\section{E9: label budgets}
+\label{app:e9}
+
+\paragraph{Design.} The seven graphs with node-level models of the main grid, the six main
+graphs and WikiCS, are refit without retraining with $K\in\{1,2,5,10,20\}$ training labels per
+class, drawn from the nodes outside the standard validation and test sets. Ten draws are
+nested across $K$: draw $i$ permutes each class with a fixed seed and takes its first $K$
+nodes. The model of seed $s$ is scored on draw $s$, the input-feature rows on every draw, and
+the test set is the standard one. For each representation and fit, the standard validation
+set chooses among our default probe, the same probe standardized with the statistics of all
+nodes, and liblinear. The all-node option was added after a smoke run on Cora showed that our
+probe, which standardizes with the training rows, breaks down with one label per class
+(Table~\ref{tab:prereg}). Supervised references are excluded, since their encoders saw the
+standard training labels.
+
+\paragraph{Rule and result.} For each graph and budget, $D$ is the mean over the eight GCN
+objectives of the difference from $\hat A^2X$ on the same draw, with a joint bootstrap over
+the ten seed--draw pairs. A budget would have qualified the comparison if at least four of the
+seven graphs favored pretraining. No budget does (Table~\ref{tab:budgets}), so the planned
+follow-up test did not apply: for a qualifying budget, the rule would have repeated the
+comparison against a 256-dimensional compression of $\hat A^2X$ (its first 256 principal
+components, computed without labels), to tell an advantage of pretraining from one of a smaller
+representation. The last row of the table,
+reported without a rule, limits the validation set to the same per-class budget.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Mean pretrained GCN minus twice-propagated features, in accuracy points.
+  Bold marks a difference of at least one point with a joint 95\% interval above zero
+  (2,000 resamples of ten seed--draw pairs). The last row repeats the count with the
+  validation set also limited to the indicated per-class budget.}
+  \label{tab:budgets}
+  \input{../benchmarks/paper/figures/tab_label_budgets.tex}
+\end{table}
+
+\FloatBarrier
+\section{E10: heterophilous graphs}
+\label{app:e10}
+
+\paragraph{Design.} Roman-empire, Amazon-ratings and Minesweeper, as distributed by PyTorch
+Geometric \citep{platonov2023heterophily}, with split 0 of their ten fixed splits as the
+standard split. The shared protocol is unchanged: eight objectives, three backbones, ten
+seeds, and the untrained encoders. No supervised references were trained, since
+\citet{platonov2023heterophily} report them. Tolokers and Questions were left out for cost,
+from timings and before any score: GraphCL's and AFGRL's quadratic cost on the 49{,}000 nodes
+of Questions, and GPU memory on Tolokers. Every encoder and input row is scored with our probe
+and liblinear on split 0, selected on validation as in E6, with our probe on the ten fixed
+splits, and with our probe after recomputing the normalization statistics on the graph.
+
+\paragraph{Rules and result.} Q1 asks whether the GCN comparison with $\hat A^2X$ extends to
+these graphs. It would not if two of the three graphs favored pretraining. Only Roman-empire
+does, by 1.4 points. Q2 asks whether pretraining adds beyond the validation-selected fixed-feature reference
+$R^*$, the input row among $X$, $\hat A^2X$ and $[X,\hat AX,\hat A^2X]$ with the best
+validation score. It would for a backbone whose average objective favored pretraining on two
+of the three graphs. No backbone meets the one-point criterion on any graph (Table~\ref{tab:e10}); the
+Transformer on Minesweeper is $0.44$ ROC-AUC points ahead, with interval $[0.40,0.47]$. This
+is a positive difference, but smaller than the prespecified margin. Its gain over the
+untrained Transformer is $-0.47$ points, with interval $[-0.51,-0.43]$. On the ten
+fixed splits the differences keep their signs under the default probe. This sensitivity
+analysis retains the fixed-feature family selected on split 0; it does not select a new
+$R^*$ on each split.
+
+\paragraph{Training gains.} Reported without a rule. With stored statistics the mean gain is
+at most two points for every backbone and graph, and negative for the GIN and for the Transformer on
+Roman-empire and on Minesweeper. With statistics recomputed on the graph every GIN
+gain is positive, $+10.3$ points on Roman-empire, because the untrained GIN moves and the
+trained ones barely do (Section~\ref{sec:probe}).
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{E10. Input rows (above each block; bold: $R^*$, chosen on validation) and, per
+  backbone, the untrained encoder and the eight objectives (mean of their ten-seed means and
+  range), with the probe chosen on validation for each representation. $-\,R^*$: average
+  objective minus $R^*$. Gains use our probe, with stored or graph-recomputed normalization
+  statistics. Last column: our probe averaged over the ten fixed splits. Minesweeper: ROC-AUC
+  points.}
+  \label{tab:e10}
+  \footnotesize
+  \input{../benchmarks/paper/figures/tab_e10.tex}
+\end{table}
+
+\paragraph{Execution.} Before any E10 run, scoring was moved from the A2's machine to a laptop
+CPU, after the preflight measured about a day of CPU time per graph there. Minesweeper's
+training was moved to the laptop as well before anything had run on it. Seven Transformer
+training runs on the A2 ran out of GPU memory beside other runs and were repeated.
+
+\FloatBarrier
+\section{E11: joint tuning}
+\label{app:e11}
+
+\paragraph{Design.} GCN, the six main graphs and the eight objectives. One random draw with a
+fixed seed gave 16 configurations per objective from a joint space: width 128, 256 or 512, the
+range of the published configurations of GRACE, BGRL and DGI; depth 1, 2 or 3; batch, layer or
+no normalization; dropout 0 or 0.2; an AdamW learning rate log-uniform in $[10^{-4},10^{-2}]$
+and weight decay log-uniform in $[10^{-6},10^{-3}]$; 100, 300 or 1{,}000 updates; edge dropping
+from $U(0,0.7)$ and feature masking from $U(0,0.5)$ for the augmentation-based objectives; and
+each objective's own hyperparameters. The shared recipe is added as configuration c00. The
+same 17 configurations serve every graph, and the draw was committed with the rule. Views stay
+symmetric and the encoder stays a GCN.
+
+\paragraph{Selection.} Stage 1 trains every configuration with one seed and scores it with our
+probe on the standard validation set. Stage 2 adds two seeds for the three best. The
+configuration with the best mean validation accuracy over the three seeds is retrained with
+seeds 0--4, which the selection never saw, and these models are scored with our probe and
+liblinear, selected on validation per model as in E6. Search runs also record test scores, but configuration selection reads only validation
+scores. The final evaluation uses fresh training runs with seeds held out from that selection,
+not a new validation or test split.
+
+\paragraph{Rule and result.} $D_\text{tuned}$ is the mean over the eight tuned objectives of
+their five-seed mean minus $\hat A^2X$. With four or more graphs favoring the tuned objectives
+the comparison would be withdrawn as a general statement; with one to three it is stated for
+the shared protocol and the exceptions are named. One graph, PubMed, favors them
+(Table~\ref{tab:e11}). Choosing the propagation depth among one, two and three steps on
+validation, instead of two (no rule), changes no verdict: PubMed then favors pretraining by
+2.8 points, and no other graph does.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{E11. Test accuracy (\%), GCN, probe chosen on validation for each representation.
+  Shared: the ten-seed mean of the main grid, on another device for PubMed, Amazon Photo and
+  Coauthor CS. Tuned: each objective's selected configuration, seeds 0--4. $D_\text{tuned}$:
+  tuned mean minus $\hat A^2X$, with a joint seed bootstrap (2{,}000 draws); bold meets the
+  rule. Above: tuned objectives above $\hat A^2X$. Last column: tuned minus the shared
+  recipe trained in stage 1 on the same device, one seed, our probe, averaged over objectives.}
+  \label{tab:e11}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \resizebox{\linewidth}{!}{\input{../benchmarks/paper/figures/tab_e11.tex}}
+\end{table}
+
+\paragraph{What the search selected.} Reported without a rule (Table~\ref{tab:e11-configs}).
+Batch normalization, used by every model of the shared recipe, is kept in 17 of the 48 selected
+configurations. Five of the six GraphDINO selections are the same configuration, with layer
+normalization. The search tends to lift the weakest objectives of the shared recipe most, and
+on the three citation graphs the spread between the best and the worst objective narrows.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Configurations selected on validation: width / depth / normalization (BN batch, LN
+  layer, -- none) / updates.}
+  \label{tab:e11-configs}
+  \footnotesize
+  \input{../benchmarks/paper/figures/tab_e11_configs.tex}
+\end{table}
+
+\paragraph{Execution.} The rule placed PubMed, Coauthor CS and Amazon Computers on the A2 GPU.
+With five concurrent runs the A2 gave each a third to a half of the speed of a laptop CPU run,
+so Coauthor CS and Amazon Computers were moved to the laptop CPU before any of their scores
+existed. The three stage-1 runs already made for Coauthor CS on the A2 were set aside unread.
+Each graph ran on a single device: Cora, CiteSeer, Coauthor CS and Amazon Computers on the
+laptop CPU, Amazon Photo on the laptop GPU and PubMed on the A2. A coding error ran the first
+final steps with seeds 0--9 instead of 0--4; it was corrected before any E11 score was read,
+and the analysis uses seeds 0--4 throughout. Seven PubMed steps that failed beside other runs,
+six of them out of GPU memory, were repeated, as the rule allows.
+
+\FloatBarrier
+\input{sections/appendix_e12e13}
+
+\section{E8: row-normalized features}
+\label{app:e8}
+
+\paragraph{The test.} The encoders of the study read the raw node features. DGI, GRACE and the
+PyGCL examples divide each Planetoid node's features by their sum. E8 trains the GCN with the eight
+objectives on Cora, CiteSeer and PubMed with row-normalized features (5 seeds, the shared protocol
+otherwise) and compares them with $\hat A^2X$ computed from the same row-normalized features, under
+the probe better on validation, with a rule committed before the runs: if the average objective
+exceeds $\hat A^2X$ by at least one point with an interval above zero on any of the three
+datasets, the comparison of Section~\ref{sec:graph} is stated for raw features only.
+
+\paragraph{Result.} The estimated differences stayed below the prespecified threshold under both preprocessing choices. With
+row-normalized features the average GCN objective is 1.0 (95\% interval $-1.3$ to $-0.7$), 5.0
+($-5.4$ to $-4.6$) and 0.3 ($-0.5$ to $0.0$) points below $\hat A^2X$ of the same features on Cora,
+CiteSeer and PubMed, with 3, 0 and 3 of the eight objectives above it; on the same five seeds with
+raw features it is 1.9, 5.6 and 0.2 points below. Row normalization lowers $\hat A^2X$ on Cora
+(82.0 to 80.4\%) and CiteSeer (72.3 to 71.6\%) and leaves it level on PubMed (79.7 to 79.9\%);
+these values are close to SGC's published 81.0, 71.9 and 78.9\%, obtained with the same
+preprocessing and a trained classifier \citep{wu2019sgc}.
+
+\FloatBarrier
+\section{E7: normalization statistics at evaluation}
+\label{app:e7}
+
+\paragraph{Why it was added.} A review of the draft found that the untrained encoder is evaluated
+with the initial running statistics of its batch normalization layers (mean 0, variance 1 and initial affine parameters, so the
+layers are approximately identity maps in evaluation mode), while every trained model holds statistics
+accumulated over its training passes. The reference then differs from a trained model in its
+weights and in its normalization statistics. E7 re-scores every model of E1 on the six datasets,
+the eight objectives and the untrained encoder with the three backbones, with \emph{graph
+statistics}: the running statistics of every batch normalization layer are reset and recomputed
+from one forward pass over the full graph, with only those layers in training mode, no gradient and
+no label, before the usual extraction in evaluation mode. Both kinds of statistics are scored by the
+same script on the same machine and thread count; the scores with the statistics the models hold
+repeat those of E2 to the digit, for all 1{,}620 checkpoints and every probe. ogbn-arxiv and arxiv-year are
+scored in the same way on the laptop GPU (the A2 was unreachable), with the 100-step probe, ours
+and $k$NN; they are descriptive. On these checkpoints the laptop GPU repeats the A2's scores of E2
+within 0.6 points under our probe (0.03 on average) and 0.04 under $k$NN; the 100-step probe differs
+by 0.2 points on average, up to 4.4 on one checkpoint, since its random initializations are drawn
+on the device.
+
+\paragraph{The rules.} Three rules were committed before the runs (Table~\ref{tab:prereg}). R1
+(the small GCN gains): if on Amazon Computers, Amazon Photo or Coauthor CS the mean gain of the GCN
+objectives under our probe, with graph statistics for every model, exceeds the gain with the
+statistics they hold by at least one point with an interval above zero, those gains are reported
+as dependent on the statistics. R2 (the comparison with $\hat A^2X$): if $D$, with the objectives
+under graph statistics, is at least one point with an interval above zero on any of the six
+datasets, the comparison is stated with the models' own statistics only. R3 compares the additional gain reported by the
+100-step probe relative to our probe. Let $I_{\rm stored}$ and $I_{\rm graph}$ be this
+difference averaged over the nine many-label combinations before and after recomputing statistics.
+If $I_{\rm graph}<I_{\rm stored}/2$, the rule attributes most of the excess to the untrained
+encoder's initial statistics. For the nine few-label combinations the rule requires that the
+100-step probe still give a smaller gain in at least six after recomputation.
+
+\paragraph{Results.} For R1, none of the three increases reached one point. With graph
+statistics the mean gain changes by $-0.2$ [$-0.5$, $+0.1$] points on Amazon Computers, $+0.3$
+[$+0.1$, $+0.5$] on Amazon Photo and $0.0$ [$-0.2$, $+0.2$] on Coauthor CS. For R2, all six mean advantages remain negative. $D$ changes by at most 0.1 points on any of the six datasets
+(Table~\ref{tab:checks}). R3: the mean inflation of the 100-step probe over the nine cells with
+many labels falls from 6.4 to 0.6 points, below half, so it is attributed to the untrained encoder's
+initial statistics; recomputing the statistics of the untrained encoder alone gives 0.4. With 20
+labels per class the 100-step probe still shrinks the gain in 5 of the 9 cells (6 of 9 with the
+statistics the models hold), below the rule's threshold of six, so the overfitting bias is
+reported as dependent on the statistics. Outside the rules: the rankings of the objectives under
+the two kinds of statistics agree with a median Kendall's $\tau$ of 1.00 under our probe and 0.89
+under $k$NN; with graph statistics the embeddings of the untrained GCN have the scale of the
+trained ones, within 7\%.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{fig_probe_calibration}
+  \caption{Short-probe gain minus regularized-probe gain. Each row pairs the same checkpoints
+  before and after recomputing normalization statistics. Positive values mean the short
+  probe gives the larger training gain. Both panels use the same scale.}
+  \label{fig:calibration-grid}
+\end{figure}
+
+\begin{table}[!htbp]
+  \centering
+  \caption{E7: the untrained encoder (test accuracy, \%) and the mean gain of the eight objectives
+  over it, with the normalization statistics each model holds (run.) and with statistics
+  recomputed from one pass over the graph for every model (graph); our probe, the 100-step probe
+  and $k$NN; standard split, 10 seeds.}
+  \label{tab:e7}
+  \resizebox{\linewidth}{!}{\input{../benchmarks/paper/figures/tab_e7.tex}}
+\end{table}
+
+\FloatBarrier
+\section{Optimizer, stopping step and training budget}
+\label{app:e3e5}
+
+\paragraph{Which selected checkpoints can be rescored?}
+E3 retained evaluation records. E5 retained the endpoints of the short and long runs;
+its selection rule can choose an intermediate step of the long run. The separate short
+run cannot supply those weights. For every GCN objective whose selected step coincides
+with the saved long-run endpoint, we extracted the embeddings again on CPU and fitted both
+probes (Table~\ref{tab:e5-endpoints}). The coverage differs by objective, so the original
+eight-objective comparisons in Table~\ref{tab:checks} retain their original probe labels.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Test accuracy (\%) on the available validation-selected E5 GCN checkpoints.
+  Default and liblinear score the same frozen embeddings. Selected chooses the probe by
+  validation accuracy for each checkpoint before averaging.}
+  \label{tab:e5-endpoints}
+  \input{../benchmarks/paper/figures/tab_selected_endpoints.tex}
+\end{table}
+
+\paragraph{E3.} Table~\ref{tab:e3} gives every lift. With GIN and the Transformer on CiteSeer the
+spread between the best and the worst objective shrinks by 4.5 and 6.0 points, because the weakest
+methods gain the most. Some cells diverge and are never chosen: DGI and VICReg with GIN under SGD
+at $5\cdot10^{-2}$ and $10^{-1}$ in every seed; with a GCN, DGI at SGD $10^{-1}$ in two to five
+seeds of five, and on the Amazon and Coauthor graphs also DGI at $5\cdot10^{-2}$ (one to five
+seeds) and VICReg at $10^{-1}$ (three or four). On the Amazon and Coauthor graphs three choices lay at the edge of the
+grid: DGI at AdamW $10^{-4}$ on both Amazon graphs and GraphCL at SGD $10^{-1}$ on Coauthor CS.
+With one more cell each, as the rule requires, DGI keeps $10^{-4}$, and GraphCL moves to SGD
+$5\cdot10^{-1}$ and gains 0.3 points; the verdict does not change.
+
+\paragraph{Stopping step (E4).}
+In the shared optimizer setting, 15 of 48 trajectories decline after the best-validation
+checkpoint and 33 rise and hold under the prespecified definitions. Selecting that checkpoint
+instead of the final step gives ranking agreement of $\tau=0.79$ to 1.00 for GCN and GIN, and
+0.50 and 0.64 for the Transformer on Cora and CiteSeer. At an AdamW learning rate of $10^{-2}$,
+all 16 GIN trajectories reach effective rank below 10 or mean pair cosine above 0.95 at some
+step. BGRL with a GIN on Cora, for example, reaches 58.1\% after two steps and ends at 33.8\%.
+
+\paragraph{E5.} On Amazon Computers longer training helps a little: seven of the eight objectives
+reach their best validation accuracy at 1{,}000 steps or later, and GraphDINO gains the most
+(0.72 points). On Coauthor CS six of the eight objectives reach their best validation accuracy at 300 steps, and at the 3{,}000-step endpoint GraphCL, AFGRL
+and GraphDINO are below the untrained encoder. GraphCL and AFGRL on Coauthor CS ran three seeds
+instead of five, under a cost limit fixed with the design of E5 (more than 45 minutes per
+3{,}000-step seed). On Cora the mean change in gain with the longer budget is $-0.27$ points
+for the GCN, $-0.13$ for the Transformer and $+1.43$ for the GIN. BGRL accounts for most of
+the GIN improvement ($+8.9$ points). We use separate short and long runs because teacher
+momentum in BGRL, AFGRL and GraphDINO depends on the scheduled length of the run.
+
+\begin{table}[!htbp]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{3.4pt}
+  \caption{E3: each objective at the shared protocol and at its own best optimizer and learning
+  rate, chosen on validation among ten cells (eleven for DGI on both Amazon graphs and GraphCL on
+  Coauthor CS, where the rule fixed in advance added a cell beyond the edge of the grid); 5 seeds,
+  regularized probe. Rows: Kendall's $\tau$ between the shared and the tuned ranking, with a 95\%
+  seed-bootstrap interval that repeats the choice of the cell in every replicate; the spread
+  between the best and the worst objective; the mean lift over the objectives, tuned minus
+  shared, with its interval (the quantity of the decision rule); the lift of each objective.
+  Transf.: Transformer.}
+  \label{tab:e3}
+  \input{../benchmarks/paper/figures/tab_e3.tex}
+\end{table}
+
+\FloatBarrier
+\section{BGRL with the published pretraining recipe}
+\label{app:arxiv}
+
+To check the implementation independently of our shared protocol, we trained BGRL on ogbn-arxiv
+following the pretraining settings of \citet{thakoor2022bgrl}, with a three-layer GCN with layer normalization and weight
+standardization, 10{,}000 full-graph steps, edge dropping 0.6, and a learning rate of $10^{-2}$
+with warm-up and cosine decay. For evaluation, we fit our standardized L-BFGS probe. The
+original study used L2-normalized embeddings and a 100-step AdamW probe, and reported scores over 20
+model initializations. Over three seeds our implementation reaches 72.31 $\pm$ 0.14\% validation and
+71.32 $\pm$ 0.10\% test accuracy, against 72.53 $\pm$ 0.09 and 71.64 $\pm$ 0.12 in the paper; the
+untrained encoder gives 70.23 $\pm$ 0.18 and 69.53 $\pm$ 0.03, against 69.90 and 68.94. Pretraining therefore improves test accuracy by 1.79 points in our run
+and by 2.70 points in the published comparison.

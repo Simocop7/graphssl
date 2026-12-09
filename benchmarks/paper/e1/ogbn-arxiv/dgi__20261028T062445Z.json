@@ -1,0 +1,1437 @@
+{
+  "dataset": "ogbn-arxiv",
+  "model": "dgi",
+  "hyperparameters": {
+    "encoder": "transformer",
+    "hidden_dim": 256,
+    "num_layers": 2,
+    "epochs": 50,
+    "steps_per_epoch": 166,
+    "max_steps": null,
+    "batch": 1024,
+    "fanout": 10,
+    "input_nodes": "all",
+    "optimizer": "adamw",
+    "lr": 0.0005,
+    "weight_decay": 1e-05,
+    "knn_k": 5,
+    "linear_probe": null
+  },
+  "model_config": {
+    "name": "dgi",
+    "encoder": {
+      "name": "transformer",
+      "hidden_dim": 256,
+      "num_layers": 2,
+      "norm_type": "batch",
+      "pool": false,
+      "drop": 0.0
+    }
+  },
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "per_seed": [
+    {
+      "seed": 0,
+      "status": "failed",
+      "steps_per_epoch": 166,
+      "wall_time_s": 2676.319634914398,
+      "checkpoint": "benchmarks/paper/models/ogbn-arxiv/transformer/dgi_seed0.pt",
+      "error": "OutOfMemoryError: CUDA out of memory. Tried to allocate 2.21 GiB. GPU 0 has a total capacity of 14.61 GiB of which 1.32 GiB is free. Including non-PyTorch memory, this process has 5.52 GiB memory in use. Process 94840 has 7.76 GiB memory in use. Of the allocated memory 5.38 GiB is allocated by PyTorch, and 66.22 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)",
+      "traceback": "Traceback (most recent call last):\n  File \"benchmarks/run_ogb.py\", line 145, in run_seed\n    result.update(evaluate(model, dm, num_classes, device, args.knn_k, args.linear_probe))\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"benchmarks/stress_ogbn_arxiv.py\", line 271, in evaluate\n    z, y = extract_embeddings(model, dm, device=str(device))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"src/graphssl/evaluation/visualization.py\", line 87, in extract_embeddings\n    return _extract_node_full_batch(datamodule, _extract, _device)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"src/graphssl/evaluation/visualization.py\", line 112, in _extract_node_full_batch\n    embeddings = extract_fn(data).cpu()\n                 ^^^^^^^^^^^^^^^^\n  File \"src/graphssl/evaluation/visualization.py\", line 79, in _extract\n    return model(batch)\n           ^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1779, in _wrapped_call_impl\n    return self._call_impl(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1790, in _call_impl\n    return forward_call(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"src/graphssl/models/dgi.py\", line 67, in forward\n    z = encode(self.encoder, data)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"src/graphssl/core/encoder.py\", line 40, in encode\n    return encoder(data.x, data.edge_index, batch)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1779, in _wrapped_call_impl\n    return self._call_impl(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1790, in _call_impl\n    return forward_call(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"src/graphssl/encoders/transformer.py\", line 204, in forward\n    x = block(x, edge_index, edge_attr if self.edge_dim is not None else None)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1779, in _wrapped_call_impl\n    return self._call_impl(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1790, in _call_impl\n    return forward_call(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"src/graphssl/encoders/transformer.py\", line 79, in forward\n    h = self.attn(h, edge_index, edge_attr) if self.uses_edge_attr else self.attn(h, edge_index)\n                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1779, in _wrapped_call_impl\n    return self._call_impl(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1790, in _call_impl\n    return forward_call(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch_geometric/nn/conv/transformer_conv.py\", line 234, in forward\n    out = self.propagate(edge_index, query=query, key=key, value=value,\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/torch_geometric.nn.conv.transformer_conv_TransformerConv_propagate_48qgvo20.py\", line 201, in propagate\n    kwargs = self.collect(\n             ^^^^^^^^^^^^^\n  File \"/tmp/torch_geometric.nn.conv.transformer_conv_TransformerConv_propagate_48qgvo20.py\", line 134, in collect\n    value_j = self._index_select(value, edge_index_j)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch_geometric/nn/conv/message_passing.py\", line 267, in _index_select\n    return self._index_select_safe(src, index)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch_geometric/nn/conv/message_passing.py\", line 290, in _index_select_safe\n    raise e\n  File \"site-packages/torch_geometric/nn/conv/message_passing.py\", line 271, in _index_select_safe\n    return src.index_select(self.node_dim, index)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntorch.OutOfMemoryError: CUDA out of memory. Tried to allocate 2.21 GiB. GPU 0 has a total capacity of 14.61 GiB of which 1.32 GiB is free. Including non-PyTorch memory, this process has 5.52 GiB memory in use. Process 94840 has 7.76 GiB memory in use. Of the allocated memory 5.38 GiB is allocated by PyTorch, and 66.22 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)\n",
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 0.239074212128678,
+          "wall_time_s": 47.12943387031555,
+          "steps": 166,
+          "mean_batch_nodes": 32140.680722891568,
+          "mean_batch_edges": 52797.56626506024,
+          "peak_gpu_mem_gb": 1.9663949012756348
+        },
+        {
+          "epoch": 2,
+          "loss": 0.049651970952210654,
+          "wall_time_s": 46.80795645713806,
+          "steps": 166,
+          "mean_batch_nodes": 32146.566265060243,
+          "mean_batch_edges": 52815.0421686747,
+          "peak_gpu_mem_gb": 1.9930238723754883
+        },
+        {
+          "epoch": 3,
+          "loss": 0.037956886778933455,
+          "wall_time_s": 46.9040949344635,
+          "steps": 166,
+          "mean_batch_nodes": 32144.05421686747,
+          "mean_batch_edges": 52779.27710843374,
+          "peak_gpu_mem_gb": 1.9878783226013184
+        },
+        {
+          "epoch": 4,
+          "loss": 0.031791440301002505,
+          "wall_time_s": 46.81652045249939,
+          "steps": 166,
+          "mean_batch_nodes": 32124.85542168675,
+          "mean_batch_edges": 52784.7891566265,
+          "peak_gpu_mem_gb": 1.9789462089538574
+        },
+        {
+          "epoch": 5,
+          "loss": 0.030064018129045706,
+          "wall_time_s": 46.705748558044434,
+          "steps": 166,
+          "mean_batch_nodes": 32145.17469879518,
+          "mean_batch_edges": 52793.47590361446,
+          "peak_gpu_mem_gb": 1.972421646118164
+        },
+        {
+          "epoch": 6,
+          "loss": 0.025209641605840032,
+          "wall_time_s": 46.62772274017334,
+          "steps": 166,
+          "mean_batch_nodes": 32137.51204819277,
+          "mean_batch_edges": 52803.969879518074,
+          "peak_gpu_mem_gb": 1.9742422103881836
+        },
+        {
+          "epoch": 7,
+          "loss": 0.021211886823356868,
+          "wall_time_s": 46.5413339138031,
+          "steps": 166,
+          "mean_batch_nodes": 32130.67469879518,
+          "mean_batch_edges": 52791.885542168675,
+          "peak_gpu_mem_gb": 1.966425895690918
+        },
+        {
+          "epoch": 8,
+          "loss": 0.02151564727761749,
+          "wall_time_s": 46.55660367012024,
+          "steps": 166,
+          "mean_batch_nodes": 32147.63855421687,
+          "mean_batch_edges": 52811.85542168675,
+          "peak_gpu_mem_gb": 1.9687347412109375
+        },
+        {
+          "epoch": 9,
+          "loss": 0.01915453300328858,
+          "wall_time_s": 46.4681179523468,
+          "steps": 166,
+          "mean_batch_nodes": 32139.036144578313,
+          "mean_batch_edges": 52802.138554216865,
+          "peak_gpu_mem_gb": 1.9492096900939941
+        },
+        {
+          "epoch": 10,
+          "loss": 0.016860176520197685,
+          "wall_time_s": 46.63212537765503,
+          "steps": 166,
+          "mean_batch_nodes": 32133.210843373494,
+          "mean_batch_edges": 52782.5843373494,
+          "peak_gpu_mem_gb": 1.98408842086792
+        },
+        {
+          "epoch": 11,
+          "loss": 0.016179871793095785,
+          "wall_time_s": 46.62645244598389,
+          "steps": 166,
+          "mean_batch_nodes": 32142.210843373494,
+          "mean_batch_edges": 52785.07831325301,
+          "peak_gpu_mem_gb": 1.9725284576416016
+        },
+        {
+          "epoch": 12,
+          "loss": 0.014955580778734153,
+          "wall_time_s": 46.66555619239807,
+          "steps": 166,
+          "mean_batch_nodes": 32133.746987951807,
+          "mean_batch_edges": 52788.12048192771,
+          "peak_gpu_mem_gb": 1.9536423683166504
+        },
+        {
+          "epoch": 13,
+          "loss": 0.014945989659796637,
+          "wall_time_s": 46.64984631538391,
+          "steps": 166,
+          "mean_batch_nodes": 32136.4156626506,
+          "mean_batch_edges": 52765.39156626506,
+          "peak_gpu_mem_gb": 1.9833221435546875
+        },
+        {
+          "epoch": 14,
+          "loss": 0.013019333299002555,
+          "wall_time_s": 46.52098107337952,
+          "steps": 166,
+          "mean_batch_nodes": 32131.734939759037,
+          "mean_batch_edges": 52785.73493975904,
+          "peak_gpu_mem_gb": 1.973874568939209
+        },
+        {
+          "epoch": 15,
+          "loss": 0.013010690600263426,
+          "wall_time_s": 46.613327980041504,
+          "steps": 166,
+          "mean_batch_nodes": 32137.55421686747,
+          "mean_batch_edges": 52789.05421686747,
+          "peak_gpu_mem_gb": 1.970010757446289
+        },
+        {
+          "epoch": 16,
+          "loss": 0.012004739704474538,
+          "wall_time_s": 46.535943031311035,
+          "steps": 166,
+          "mean_batch_nodes": 32127.469879518074,
+          "mean_batch_edges": 52784.2108433735,
+          "peak_gpu_mem_gb": 1.9796795845031738
+        },
+        {
+          "epoch": 17,
+          "loss": 0.011159252124299935,
+          "wall_time_s": 46.625237464904785,
+          "steps": 166,
+          "mean_batch_nodes": 32131.13855421687,
+          "mean_batch_edges": 52790.47590361446,
+          "peak_gpu_mem_gb": 1.9731965065002441
+        },
+        {
+          "epoch": 18,
+          "loss": 0.010674548847320298,
+          "wall_time_s": 46.67163443565369,
+          "steps": 166,
+          "mean_batch_nodes": 32153.74096385542,
+          "mean_batch_edges": 52816.8313253012,
+          "peak_gpu_mem_gb": 1.9611873626708984
+        },
+        {
+          "epoch": 19,
+          "loss": 0.00984032285057502,
+          "wall_time_s": 46.66054701805115,
+          "steps": 166,
+          "mean_batch_nodes": 32136.795180722893,
+          "mean_batch_edges": 52814.15060240964,
+          "peak_gpu_mem_gb": 1.972144603729248
+        },
+        {
+          "epoch": 20,
+          "loss": 0.009903898779639458,
+          "wall_time_s": 46.649770736694336,
+          "steps": 166,
+          "mean_batch_nodes": 32123.006024096387,
+          "mean_batch_edges": 52797.71686746988,
+          "peak_gpu_mem_gb": 1.9681248664855957
+        },
+        {
+          "epoch": 21,
+          "loss": 0.00941635845144874,
+          "wall_time_s": 46.657612562179565,
+          "steps": 166,
+          "mean_batch_nodes": 32140.710843373494,
+          "mean_batch_edges": 52809.096385542165,
+          "peak_gpu_mem_gb": 1.9671931266784668
+        },
+        {
+          "epoch": 22,
+          "loss": 0.009144351565200522,
+          "wall_time_s": 46.60304141044617,
+          "steps": 166,
+          "mean_batch_nodes": 32121.0843373494,
+          "mean_batch_edges": 52783.48192771084,
+          "peak_gpu_mem_gb": 1.9736170768737793
+        },
+        {
+          "epoch": 23,
+          "loss": 0.009285844725006855,
+          "wall_time_s": 46.64017868041992,
+          "steps": 166,
+          "mean_batch_nodes": 32141.81325301205,
+          "mean_batch_edges": 52790.319277108436,
+          "peak_gpu_mem_gb": 1.9668879508972168
+        },
+        {
+          "epoch": 24,
+          "loss": 0.008726364189579365,
+          "wall_time_s": 49.318344831466675,
+          "steps": 166,
+          "mean_batch_nodes": 32148.590361445782,
+          "mean_batch_edges": 52796.656626506025,
+          "peak_gpu_mem_gb": 1.9839344024658203
+        },
+        {
+          "epoch": 25,
+          "loss": 0.009071414595952326,
+          "wall_time_s": 96.565016746521,
+          "steps": 166,
+          "mean_batch_nodes": 32153.981927710844,
+          "mean_batch_edges": 52816.24698795181,
+          "peak_gpu_mem_gb": 1.9867920875549316
+        },
+        {
+          "epoch": 26,
+          "loss": 0.009269476123434683,
+          "wall_time_s": 62.03060531616211,
+          "steps": 166,
+          "mean_batch_nodes": 32165.36746987952,
+          "mean_batch_edges": 52811.698795180724,
+          "peak_gpu_mem_gb": 1.9833259582519531
+        },
+        {
+          "epoch": 27,
+          "loss": 0.008671272666676038,
+          "wall_time_s": 51.228073596954346,
+          "steps": 166,
+          "mean_batch_nodes": 32137.060240963856,
+          "mean_batch_edges": 52783.26506024096,
+          "peak_gpu_mem_gb": 1.9662680625915527
+        },
+        {
+          "epoch": 28,
+          "loss": 0.008549507203826075,
+          "wall_time_s": 51.25060272216797,
+          "steps": 166,
+          "mean_batch_nodes": 32167.590361445782,
+          "mean_batch_edges": 52817.2891566265,
+          "peak_gpu_mem_gb": 1.9632797241210938
+        },
+        {
+          "epoch": 29,
+          "loss": 0.008519868830678961,
+          "wall_time_s": 51.11875629425049,
+          "steps": 166,
+          "mean_batch_nodes": 32121.33734939759,
+          "mean_batch_edges": 52784.66265060241,
+          "peak_gpu_mem_gb": 1.9574313163757324
+        },
+        {
+          "epoch": 30,
+          "loss": 0.008440685852610293,
+          "wall_time_s": 51.13240122795105,
+          "steps": 166,
+          "mean_batch_nodes": 32119.909638554218,
+          "mean_batch_edges": 52756.24698795181,
+          "peak_gpu_mem_gb": 1.9664130210876465
+        },
+        {
+          "epoch": 31,
+          "loss": 0.008122397498339864,
+          "wall_time_s": 49.999918937683105,
+          "steps": 166,
+          "mean_batch_nodes": 32126.05421686747,
+          "mean_batch_edges": 52786.16265060241,
+          "peak_gpu_mem_gb": 1.9696078300476074
+        },
+        {
+          "epoch": 32,
+          "loss": 0.008307677936313831,
+          "wall_time_s": 78.60445952415466,
+          "steps": 166,
+          "mean_batch_nodes": 32162.746987951807,
+          "mean_batch_edges": 52823.64457831325,
+          "peak_gpu_mem_gb": 1.9603385925292969
+        },
+        {
+          "epoch": 33,
+          "loss": 0.007967738597373287,
+          "wall_time_s": 80.87585806846619,
+          "steps": 166,
+          "mean_batch_nodes": 32129.656626506025,
+          "mean_batch_edges": 52799.80722891566,
+          "peak_gpu_mem_gb": 1.9640188217163086
+        },
+        {
+          "epoch": 34,
+          "loss": 0.008082255583637989,
+          "wall_time_s": 51.104389667510986,
+          "steps": 166,
+          "mean_batch_nodes": 32136.343373493975,
+          "mean_batch_edges": 52798.138554216865,
+          "peak_gpu_mem_gb": 1.9565768241882324
+        },
+        {
+          "epoch": 35,
+          "loss": 0.00820264358533524,
+          "wall_time_s": 51.19394564628601,
+          "steps": 166,
+          "mean_batch_nodes": 32165.21686746988,
+          "mean_batch_edges": 52837.47590361446,
+          "peak_gpu_mem_gb": 1.9801592826843262
+        },
+        {
+          "epoch": 36,
+          "loss": 0.0081311220945566,
+          "wall_time_s": 51.24985980987549,
+          "steps": 166,
+          "mean_batch_nodes": 32145.17469879518,
+          "mean_batch_edges": 52773.51204819277,
+          "peak_gpu_mem_gb": 1.9705777168273926
+        },
+        {
+          "epoch": 37,
+          "loss": 0.008265903328983,
+          "wall_time_s": 51.18026399612427,
+          "steps": 166,
+          "mean_batch_nodes": 32121.036144578313,
+          "mean_batch_edges": 52781.090361445786,
+          "peak_gpu_mem_gb": 1.9709577560424805
+        },
+        {
+          "epoch": 38,
+          "loss": 0.007916516495352409,
+          "wall_time_s": 49.67360782623291,
+          "steps": 166,
+          "mean_batch_nodes": 32156.09638554217,
+          "mean_batch_edges": 52798.93975903615,
+          "peak_gpu_mem_gb": 1.9576377868652344
+        },
+        {
+          "epoch": 39,
+          "loss": 0.007744908937342824,
+          "wall_time_s": 81.52641820907593,
+          "steps": 166,
+          "mean_batch_nodes": 32152.13855421687,
+          "mean_batch_edges": 52805.81325301205,
+          "peak_gpu_mem_gb": 1.9871478080749512
+        },
+        {
+          "epoch": 40,
+          "loss": 0.007469177119158971,
+          "wall_time_s": 78.07572364807129,
+          "steps": 166,
+          "mean_batch_nodes": 32137.71686746988,
+          "mean_batch_edges": 52807.1686746988,
+          "peak_gpu_mem_gb": 1.9639396667480469
+        },
+        {
+          "epoch": 41,
+          "loss": 0.007994485640314868,
+          "wall_time_s": 51.09345555305481,
+          "steps": 166,
+          "mean_batch_nodes": 32152.030120481926,
+          "mean_batch_edges": 52810.867469879515,
+          "peak_gpu_mem_gb": 2.004401683807373
+        },
+        {
+          "epoch": 42,
+          "loss": 0.007308270675635122,
+          "wall_time_s": 51.13367795944214,
+          "steps": 166,
+          "mean_batch_nodes": 32124.150602409638,
+          "mean_batch_edges": 52788.87951807229,
+          "peak_gpu_mem_gb": 1.9660649299621582
+        },
+        {
+          "epoch": 43,
+          "loss": 0.007359243535257158,
+          "wall_time_s": 51.15921902656555,
+          "steps": 166,
+          "mean_batch_nodes": 32127.698795180724,
+          "mean_batch_edges": 52767.46385542169,
+          "peak_gpu_mem_gb": 1.9634981155395508
+        },
+        {
+          "epoch": 44,
+          "loss": 0.0072660271529983505,
+          "wall_time_s": 51.09229326248169,
+          "steps": 166,
+          "mean_batch_nodes": 32147.656626506025,
+          "mean_batch_edges": 52802.48192771084,
+          "peak_gpu_mem_gb": 1.9760661125183105
+        },
+        {
+          "epoch": 45,
+          "loss": 0.007105341791287513,
+          "wall_time_s": 49.09091567993164,
+          "steps": 166,
+          "mean_batch_nodes": 32133.795180722893,
+          "mean_batch_edges": 52792.27710843374,
+          "peak_gpu_mem_gb": 1.9679250717163086
+        },
+        {
+          "epoch": 46,
+          "loss": 0.007029439636831542,
+          "wall_time_s": 87.18238568305969,
+          "steps": 166,
+          "mean_batch_nodes": 32138.18674698795,
+          "mean_batch_edges": 52811.92168674699,
+          "peak_gpu_mem_gb": 1.9638605117797852
+        },
+        {
+          "epoch": 47,
+          "loss": 0.006825754442111959,
+          "wall_time_s": 72.68579125404358,
+          "steps": 166,
+          "mean_batch_nodes": 32149.301204819276,
+          "mean_batch_edges": 52787.66265060241,
+          "peak_gpu_mem_gb": 1.978227138519287
+        },
+        {
+          "epoch": 48,
+          "loss": 0.007154313277969339,
+          "wall_time_s": 51.117233753204346,
+          "steps": 166,
+          "mean_batch_nodes": 32161.85542168675,
+          "mean_batch_edges": 52813.62048192771,
+          "peak_gpu_mem_gb": 1.9745512008666992
+        },
+        {
+          "epoch": 49,
+          "loss": 0.006669098099676825,
+          "wall_time_s": 51.112629890441895,
+          "steps": 166,
+          "mean_batch_nodes": 32137.807228915663,
+          "mean_batch_edges": 52802.3734939759,
+          "peak_gpu_mem_gb": 1.9848027229309082
+        },
+        {
+          "epoch": 50,
+          "loss": 0.006841936195690006,
+          "wall_time_s": 50.9400520324707,
+          "steps": 166,
+          "mean_batch_nodes": 32143.795180722893,
+          "mean_batch_edges": 52770.93975903615,
+          "peak_gpu_mem_gb": 1.9650254249572754
+        }
+      ]
+    },
+    {
+      "seed": 1,
+      "status": "failed",
+      "steps_per_epoch": 166,
+      "wall_time_s": 3109.4214475154877,
+      "checkpoint": "benchmarks/paper/models/ogbn-arxiv/transformer/dgi_seed1.pt",
+      "error": "OutOfMemoryError: CUDA out of memory. Tried to allocate 2.21 GiB. GPU 0 has a total capacity of 14.61 GiB of which 1.32 GiB is free. Including non-PyTorch memory, this process has 5.53 GiB memory in use. Process 94840 has 7.76 GiB memory in use. Of the allocated memory 5.38 GiB is allocated by PyTorch, and 70.22 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)",
+      "traceback": "Traceback (most recent call last):\n  File \"benchmarks/run_ogb.py\", line 145, in run_seed\n    result.update(evaluate(model, dm, num_classes, device, args.knn_k, args.linear_probe))\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"benchmarks/stress_ogbn_arxiv.py\", line 271, in evaluate\n    z, y = extract_embeddings(model, dm, device=str(device))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"src/graphssl/evaluation/visualization.py\", line 87, in extract_embeddings\n    return _extract_node_full_batch(datamodule, _extract, _device)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"src/graphssl/evaluation/visualization.py\", line 112, in _extract_node_full_batch\n    embeddings = extract_fn(data).cpu()\n                 ^^^^^^^^^^^^^^^^\n  File \"src/graphssl/evaluation/visualization.py\", line 79, in _extract\n    return model(batch)\n           ^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1779, in _wrapped_call_impl\n    return self._call_impl(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1790, in _call_impl\n    return forward_call(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"src/graphssl/models/dgi.py\", line 67, in forward\n    z = encode(self.encoder, data)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"src/graphssl/core/encoder.py\", line 40, in encode\n    return encoder(data.x, data.edge_index, batch)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1779, in _wrapped_call_impl\n    return self._call_impl(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1790, in _call_impl\n    return forward_call(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"src/graphssl/encoders/transformer.py\", line 204, in forward\n    x = block(x, edge_index, edge_attr if self.edge_dim is not None else None)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1779, in _wrapped_call_impl\n    return self._call_impl(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1790, in _call_impl\n    return forward_call(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"src/graphssl/encoders/transformer.py\", line 79, in forward\n    h = self.attn(h, edge_index, edge_attr) if self.uses_edge_attr else self.attn(h, edge_index)\n                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1779, in _wrapped_call_impl\n    return self._call_impl(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1790, in _call_impl\n    return forward_call(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch_geometric/nn/conv/transformer_conv.py\", line 234, in forward\n    out = self.propagate(edge_index, query=query, key=key, value=value,\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/torch_geometric.nn.conv.transformer_conv_TransformerConv_propagate_48qgvo20.py\", line 201, in propagate\n    kwargs = self.collect(\n             ^^^^^^^^^^^^^\n  File \"/tmp/torch_geometric.nn.conv.transformer_conv_TransformerConv_propagate_48qgvo20.py\", line 134, in collect\n    value_j = self._index_select(value, edge_index_j)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch_geometric/nn/conv/message_passing.py\", line 267, in _index_select\n    return self._index_select_safe(src, index)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch_geometric/nn/conv/message_passing.py\", line 290, in _index_select_safe\n    raise e\n  File \"site-packages/torch_geometric/nn/conv/message_passing.py\", line 271, in _index_select_safe\n    return src.index_select(self.node_dim, index)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntorch.OutOfMemoryError: CUDA out of memory. Tried to allocate 2.21 GiB. GPU 0 has a total capacity of 14.61 GiB of which 1.32 GiB is free. Including non-PyTorch memory, this process has 5.53 GiB memory in use. Process 94840 has 7.76 GiB memory in use. Of the allocated memory 5.38 GiB is allocated by PyTorch, and 70.22 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)\n",
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 0.21551907607859158,
+          "wall_time_s": 68.60006093978882,
+          "steps": 166,
+          "mean_batch_nodes": 32142.722891566264,
+          "mean_batch_edges": 52800.25903614458,
+          "peak_gpu_mem_gb": 1.9840888977050781
+        },
+        {
+          "epoch": 2,
+          "loss": 0.05000511851969613,
+          "wall_time_s": 89.35331273078918,
+          "steps": 166,
+          "mean_batch_nodes": 32166.63253012048,
+          "mean_batch_edges": 52804.98192771084,
+          "peak_gpu_mem_gb": 1.9629931449890137
+        },
+        {
+          "epoch": 3,
+          "loss": 0.040309703336602234,
+          "wall_time_s": 51.088088274002075,
+          "steps": 166,
+          "mean_batch_nodes": 32142.77108433735,
+          "mean_batch_edges": 52798.60240963855,
+          "peak_gpu_mem_gb": 1.9559540748596191
+        },
+        {
+          "epoch": 4,
+          "loss": 0.032350007691476716,
+          "wall_time_s": 50.96529960632324,
+          "steps": 166,
+          "mean_batch_nodes": 32132.933734939757,
+          "mean_batch_edges": 52793.10240963855,
+          "peak_gpu_mem_gb": 1.990023136138916
+        },
+        {
+          "epoch": 5,
+          "loss": 0.028893902089940495,
+          "wall_time_s": 51.11933946609497,
+          "steps": 166,
+          "mean_batch_nodes": 32160.680722891568,
+          "mean_batch_edges": 52812.409638554214,
+          "peak_gpu_mem_gb": 1.9781136512756348
+        },
+        {
+          "epoch": 6,
+          "loss": 0.024757459411868847,
+          "wall_time_s": 52.16726803779602,
+          "steps": 166,
+          "mean_batch_nodes": 32130.253012048193,
+          "mean_batch_edges": 52802.84939759036,
+          "peak_gpu_mem_gb": 1.9595279693603516
+        },
+        {
+          "epoch": 7,
+          "loss": 0.023091955368508058,
+          "wall_time_s": 96.39667129516602,
+          "steps": 166,
+          "mean_batch_nodes": 32152.006024096387,
+          "mean_batch_edges": 52790.680722891564,
+          "peak_gpu_mem_gb": 1.9626102447509766
+        },
+        {
+          "epoch": 8,
+          "loss": 0.020229937991194696,
+          "wall_time_s": 59.953413009643555,
+          "steps": 166,
+          "mean_batch_nodes": 32140.10843373494,
+          "mean_batch_edges": 52805.64457831325,
+          "peak_gpu_mem_gb": 1.99442720413208
+        },
+        {
+          "epoch": 9,
+          "loss": 0.01778834579366607,
+          "wall_time_s": 51.05899119377136,
+          "steps": 166,
+          "mean_batch_nodes": 32131.030120481926,
+          "mean_batch_edges": 52779.25903614458,
+          "peak_gpu_mem_gb": 1.9689092636108398
+        },
+        {
+          "epoch": 10,
+          "loss": 0.017003895667190832,
+          "wall_time_s": 51.13661479949951,
+          "steps": 166,
+          "mean_batch_nodes": 32151.90361445783,
+          "mean_batch_edges": 52799.18674698795,
+          "peak_gpu_mem_gb": 1.9737396240234375
+        },
+        {
+          "epoch": 11,
+          "loss": 0.015838589224717523,
+          "wall_time_s": 61.05593752861023,
+          "steps": 166,
+          "mean_batch_nodes": 32147.873493975905,
+          "mean_batch_edges": 52799.0843373494,
+          "peak_gpu_mem_gb": 1.9681954383850098
+        },
+        {
+          "epoch": 12,
+          "loss": 0.015901645799784595,
+          "wall_time_s": 96.38054895401001,
+          "steps": 166,
+          "mean_batch_nodes": 32147.072289156626,
+          "mean_batch_edges": 52789.096385542165,
+          "peak_gpu_mem_gb": 1.9827065467834473
+        },
+        {
+          "epoch": 13,
+          "loss": 0.013407213952818728,
+          "wall_time_s": 51.4309458732605,
+          "steps": 166,
+          "mean_batch_nodes": 32143.698795180724,
+          "mean_batch_edges": 52812.909638554214,
+          "peak_gpu_mem_gb": 1.9938626289367676
+        },
+        {
+          "epoch": 14,
+          "loss": 0.012545350591192045,
+          "wall_time_s": 51.26598906517029,
+          "steps": 166,
+          "mean_batch_nodes": 32157.81325301205,
+          "mean_batch_edges": 52820.1686746988,
+          "peak_gpu_mem_gb": 1.972078800201416
+        },
+        {
+          "epoch": 15,
+          "loss": 0.012110572950690087,
+          "wall_time_s": 51.189226150512695,
+          "steps": 166,
+          "mean_batch_nodes": 32130.35542168675,
+          "mean_batch_edges": 52804.83734939759,
+          "peak_gpu_mem_gb": 1.9819064140319824
+        },
+        {
+          "epoch": 16,
+          "loss": 0.012309525579954666,
+          "wall_time_s": 49.9461669921875,
+          "steps": 166,
+          "mean_batch_nodes": 32115.590361445782,
+          "mean_batch_edges": 52774.67469879518,
+          "peak_gpu_mem_gb": 1.9800500869750977
+        },
+        {
+          "epoch": 17,
+          "loss": 0.01132731713881963,
+          "wall_time_s": 79.28871130943298,
+          "steps": 166,
+          "mean_batch_nodes": 32146.385542168675,
+          "mean_batch_edges": 52783.30722891566,
+          "peak_gpu_mem_gb": 1.973212718963623
+        },
+        {
+          "epoch": 18,
+          "loss": 0.011369130808400013,
+          "wall_time_s": 80.08933663368225,
+          "steps": 166,
+          "mean_batch_nodes": 32114.0421686747,
+          "mean_batch_edges": 52774.98192771084,
+          "peak_gpu_mem_gb": 1.9972171783447266
+        },
+        {
+          "epoch": 19,
+          "loss": 0.010141174562825227,
+          "wall_time_s": 51.236807107925415,
+          "steps": 166,
+          "mean_batch_nodes": 32160.44578313253,
+          "mean_batch_edges": 52827.05421686747,
+          "peak_gpu_mem_gb": 1.9831089973449707
+        },
+        {
+          "epoch": 20,
+          "loss": 0.01021612940232707,
+          "wall_time_s": 51.25810480117798,
+          "steps": 166,
+          "mean_batch_nodes": 32146.4578313253,
+          "mean_batch_edges": 52794.71686746988,
+          "peak_gpu_mem_gb": 1.9684934616088867
+        },
+        {
+          "epoch": 21,
+          "loss": 0.009476747248793044,
+          "wall_time_s": 51.20691800117493,
+          "steps": 166,
+          "mean_batch_nodes": 32125.05421686747,
+          "mean_batch_edges": 52770.927710843374,
+          "peak_gpu_mem_gb": 1.964583396911621
+        },
+        {
+          "epoch": 22,
+          "loss": 0.009622844088968473,
+          "wall_time_s": 48.37175154685974,
+          "steps": 166,
+          "mean_batch_nodes": 32145.28313253012,
+          "mean_batch_edges": 52803.19277108434,
+          "peak_gpu_mem_gb": 1.9592022895812988
+        },
+        {
+          "epoch": 23,
+          "loss": 0.008982112190787154,
+          "wall_time_s": 96.31627488136292,
+          "steps": 166,
+          "mean_batch_nodes": 32136.277108433736,
+          "mean_batch_edges": 52804.9578313253,
+          "peak_gpu_mem_gb": 1.968991756439209
+        },
+        {
+          "epoch": 24,
+          "loss": 0.009666326863926846,
+          "wall_time_s": 64.85864424705505,
+          "steps": 166,
+          "mean_batch_nodes": 32136.301204819276,
+          "mean_batch_edges": 52807.74096385542,
+          "peak_gpu_mem_gb": 1.955580234527588
+        },
+        {
+          "epoch": 25,
+          "loss": 0.009511704544020614,
+          "wall_time_s": 51.26361632347107,
+          "steps": 166,
+          "mean_batch_nodes": 32172.44578313253,
+          "mean_batch_edges": 52834.114457831325,
+          "peak_gpu_mem_gb": 1.9842300415039062
+        },
+        {
+          "epoch": 26,
+          "loss": 0.008777841429102672,
+          "wall_time_s": 51.284483671188354,
+          "steps": 166,
+          "mean_batch_nodes": 32125.60843373494,
+          "mean_batch_edges": 52786.97590361446,
+          "peak_gpu_mem_gb": 1.9612512588500977
+        },
+        {
+          "epoch": 27,
+          "loss": 0.008706254033225936,
+          "wall_time_s": 51.22154784202576,
+          "steps": 166,
+          "mean_batch_nodes": 32115.09638554217,
+          "mean_batch_edges": 52778.632530120485,
+          "peak_gpu_mem_gb": 1.9497003555297852
+        },
+        {
+          "epoch": 28,
+          "loss": 0.007999858284559864,
+          "wall_time_s": 51.78680968284607,
+          "steps": 166,
+          "mean_batch_nodes": 32160.87951807229,
+          "mean_batch_edges": 52817.34939759036,
+          "peak_gpu_mem_gb": 1.9710516929626465
+        },
+        {
+          "epoch": 29,
+          "loss": 0.008661358063221427,
+          "wall_time_s": 96.440194606781,
+          "steps": 166,
+          "mean_batch_nodes": 32134.35542168675,
+          "mean_batch_edges": 52796.06024096385,
+          "peak_gpu_mem_gb": 1.9878921508789062
+        },
+        {
+          "epoch": 30,
+          "loss": 0.008757764494596386,
+          "wall_time_s": 60.90578365325928,
+          "steps": 166,
+          "mean_batch_nodes": 32155.789156626506,
+          "mean_batch_edges": 52794.927710843374,
+          "peak_gpu_mem_gb": 1.9595532417297363
+        },
+        {
+          "epoch": 31,
+          "loss": 0.00803610536617687,
+          "wall_time_s": 51.301358699798584,
+          "steps": 166,
+          "mean_batch_nodes": 32166.427710843374,
+          "mean_batch_edges": 52820.114457831325,
+          "peak_gpu_mem_gb": 1.9639701843261719
+        },
+        {
+          "epoch": 32,
+          "loss": 0.008458745238057012,
+          "wall_time_s": 51.28493309020996,
+          "steps": 166,
+          "mean_batch_nodes": 32161.75903614458,
+          "mean_batch_edges": 52832.93975903615,
+          "peak_gpu_mem_gb": 1.973318099975586
+        },
+        {
+          "epoch": 33,
+          "loss": 0.008548988600216627,
+          "wall_time_s": 49.32315969467163,
+          "steps": 166,
+          "mean_batch_nodes": 32154.192771084337,
+          "mean_batch_edges": 52807.403614457835,
+          "peak_gpu_mem_gb": 1.964125633239746
+        },
+        {
+          "epoch": 34,
+          "loss": 0.008092421952758479,
+          "wall_time_s": 86.24572110176086,
+          "steps": 166,
+          "mean_batch_nodes": 32164.60843373494,
+          "mean_batch_edges": 52806.23493975904,
+          "peak_gpu_mem_gb": 1.9716925621032715
+        },
+        {
+          "epoch": 35,
+          "loss": 0.008619761588164123,
+          "wall_time_s": 73.82527160644531,
+          "steps": 166,
+          "mean_batch_nodes": 32139.578313253012,
+          "mean_batch_edges": 52781.12048192771,
+          "peak_gpu_mem_gb": 1.9713988304138184
+        },
+        {
+          "epoch": 36,
+          "loss": 0.008179939925636962,
+          "wall_time_s": 51.28459453582764,
+          "steps": 166,
+          "mean_batch_nodes": 32140.72891566265,
+          "mean_batch_edges": 52797.909638554214,
+          "peak_gpu_mem_gb": 1.9599504470825195
+        },
+        {
+          "epoch": 37,
+          "loss": 0.007748040035423116,
+          "wall_time_s": 51.22311854362488,
+          "steps": 166,
+          "mean_batch_nodes": 32134.680722891568,
+          "mean_batch_edges": 52785.60843373494,
+          "peak_gpu_mem_gb": 1.9711260795593262
+        },
+        {
+          "epoch": 38,
+          "loss": 0.007174658518935363,
+          "wall_time_s": 49.306354999542236,
+          "steps": 166,
+          "mean_batch_nodes": 32149.87951807229,
+          "mean_batch_edges": 52815.680722891564,
+          "peak_gpu_mem_gb": 1.978696346282959
+        },
+        {
+          "epoch": 39,
+          "loss": 0.007673276319022638,
+          "wall_time_s": 85.4556393623352,
+          "steps": 166,
+          "mean_batch_nodes": 32141.18674698795,
+          "mean_batch_edges": 52792.51807228916,
+          "peak_gpu_mem_gb": 1.9671940803527832
+        },
+        {
+          "epoch": 40,
+          "loss": 0.007478377825288798,
+          "wall_time_s": 74.39095091819763,
+          "steps": 166,
+          "mean_batch_nodes": 32153.048192771083,
+          "mean_batch_edges": 52827.180722891564,
+          "peak_gpu_mem_gb": 1.970881462097168
+        },
+        {
+          "epoch": 41,
+          "loss": 0.007380791421887095,
+          "wall_time_s": 51.137715339660645,
+          "steps": 166,
+          "mean_batch_nodes": 32142.795180722893,
+          "mean_batch_edges": 52793.64457831325,
+          "peak_gpu_mem_gb": 1.965137004852295
+        },
+        {
+          "epoch": 42,
+          "loss": 0.007935814873640796,
+          "wall_time_s": 51.16088604927063,
+          "steps": 166,
+          "mean_batch_nodes": 32149.072289156626,
+          "mean_batch_edges": 52802.469879518074,
+          "peak_gpu_mem_gb": 1.9887495040893555
+        },
+        {
+          "epoch": 43,
+          "loss": 0.007221382931127292,
+          "wall_time_s": 51.27896332740784,
+          "steps": 166,
+          "mean_batch_nodes": 32133.4578313253,
+          "mean_batch_edges": 52790.53614457831,
+          "peak_gpu_mem_gb": 1.9759955406188965
+        },
+        {
+          "epoch": 44,
+          "loss": 0.007375759975872485,
+          "wall_time_s": 63.95989632606506,
+          "steps": 166,
+          "mean_batch_nodes": 32172.030120481926,
+          "mean_batch_edges": 52841.70481927711,
+          "peak_gpu_mem_gb": 1.9585938453674316
+        },
+        {
+          "epoch": 45,
+          "loss": 0.007004349406230746,
+          "wall_time_s": 94.22446799278259,
+          "steps": 166,
+          "mean_batch_nodes": 32129.734939759037,
+          "mean_batch_edges": 52780.27710843374,
+          "peak_gpu_mem_gb": 1.9974703788757324
+        },
+        {
+          "epoch": 46,
+          "loss": 0.006930967765518026,
+          "wall_time_s": 51.27735137939453,
+          "steps": 166,
+          "mean_batch_nodes": 32135.90361445783,
+          "mean_batch_edges": 52788.56626506024,
+          "peak_gpu_mem_gb": 1.9677424430847168
+        },
+        {
+          "epoch": 47,
+          "loss": 0.007231942436893482,
+          "wall_time_s": 51.25442171096802,
+          "steps": 166,
+          "mean_batch_nodes": 32130.439759036144,
+          "mean_batch_edges": 52807.70481927711,
+          "peak_gpu_mem_gb": 1.9714841842651367
+        },
+        {
+          "epoch": 48,
+          "loss": 0.006917837148122714,
+          "wall_time_s": 51.236340045928955,
+          "steps": 166,
+          "mean_batch_nodes": 32137.421686746988,
+          "mean_batch_edges": 52803.18674698795,
+          "peak_gpu_mem_gb": 1.9964351654052734
+        },
+        {
+          "epoch": 49,
+          "loss": 0.006415621695215309,
+          "wall_time_s": 54.8199942111969,
+          "steps": 166,
+          "mean_batch_nodes": 32143.168674698794,
+          "mean_batch_edges": 52791.66265060241,
+          "peak_gpu_mem_gb": 1.961658000946045
+        },
+        {
+          "epoch": 50,
+          "loss": 0.006629932156682621,
+          "wall_time_s": 96.71368908882141,
+          "steps": 166,
+          "mean_batch_nodes": 32147.87951807229,
+          "mean_batch_edges": 52790.93373493976,
+          "peak_gpu_mem_gb": 1.9638309478759766
+        }
+      ]
+    },
+    {
+      "seed": 2,
+      "status": "failed",
+      "steps_per_epoch": 166,
+      "wall_time_s": 3012.6797585487366,
+      "checkpoint": "benchmarks/paper/models/ogbn-arxiv/transformer/dgi_seed2.pt",
+      "error": "OutOfMemoryError: CUDA out of memory. Tried to allocate 2.21 GiB. GPU 0 has a total capacity of 14.61 GiB of which 1.32 GiB is free. Including non-PyTorch memory, this process has 5.52 GiB memory in use. Process 94840 has 7.76 GiB memory in use. Of the allocated memory 5.38 GiB is allocated by PyTorch, and 62.22 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)",
+      "traceback": "Traceback (most recent call last):\n  File \"benchmarks/run_ogb.py\", line 145, in run_seed\n    result.update(evaluate(model, dm, num_classes, device, args.knn_k, args.linear_probe))\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"benchmarks/stress_ogbn_arxiv.py\", line 271, in evaluate\n    z, y = extract_embeddings(model, dm, device=str(device))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"src/graphssl/evaluation/visualization.py\", line 87, in extract_embeddings\n    return _extract_node_full_batch(datamodule, _extract, _device)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"src/graphssl/evaluation/visualization.py\", line 112, in _extract_node_full_batch\n    embeddings = extract_fn(data).cpu()\n                 ^^^^^^^^^^^^^^^^\n  File \"src/graphssl/evaluation/visualization.py\", line 79, in _extract\n    return model(batch)\n           ^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1779, in _wrapped_call_impl\n    return self._call_impl(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1790, in _call_impl\n    return forward_call(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"src/graphssl/models/dgi.py\", line 67, in forward\n    z = encode(self.encoder, data)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"src/graphssl/core/encoder.py\", line 40, in encode\n    return encoder(data.x, data.edge_index, batch)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1779, in _wrapped_call_impl\n    return self._call_impl(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1790, in _call_impl\n    return forward_call(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"src/graphssl/encoders/transformer.py\", line 204, in forward\n    x = block(x, edge_index, edge_attr if self.edge_dim is not None else None)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1779, in _wrapped_call_impl\n    return self._call_impl(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1790, in _call_impl\n    return forward_call(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"src/graphssl/encoders/transformer.py\", line 79, in forward\n    h = self.attn(h, edge_index, edge_attr) if self.uses_edge_attr else self.attn(h, edge_index)\n                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1779, in _wrapped_call_impl\n    return self._call_impl(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch/nn/modules/module.py\", line 1790, in _call_impl\n    return forward_call(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch_geometric/nn/conv/transformer_conv.py\", line 234, in forward\n    out = self.propagate(edge_index, query=query, key=key, value=value,\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/torch_geometric.nn.conv.transformer_conv_TransformerConv_propagate_48qgvo20.py\", line 201, in propagate\n    kwargs = self.collect(\n             ^^^^^^^^^^^^^\n  File \"/tmp/torch_geometric.nn.conv.transformer_conv_TransformerConv_propagate_48qgvo20.py\", line 134, in collect\n    value_j = self._index_select(value, edge_index_j)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch_geometric/nn/conv/message_passing.py\", line 267, in _index_select\n    return self._index_select_safe(src, index)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"site-packages/torch_geometric/nn/conv/message_passing.py\", line 290, in _index_select_safe\n    raise e\n  File \"site-packages/torch_geometric/nn/conv/message_passing.py\", line 271, in _index_select_safe\n    return src.index_select(self.node_dim, index)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntorch.OutOfMemoryError: CUDA out of memory. Tried to allocate 2.21 GiB. GPU 0 has a total capacity of 14.61 GiB of which 1.32 GiB is free. Including non-PyTorch memory, this process has 5.52 GiB memory in use. Process 94840 has 7.76 GiB memory in use. Of the allocated memory 5.38 GiB is allocated by PyTorch, and 62.22 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)\n",
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 0.23538245846438838,
+          "wall_time_s": 56.69857335090637,
+          "steps": 166,
+          "mean_batch_nodes": 32130.831325301206,
+          "mean_batch_edges": 52782.198795180724,
+          "peak_gpu_mem_gb": 1.9673919677734375
+        },
+        {
+          "epoch": 2,
+          "loss": 0.05028769290860159,
+          "wall_time_s": 51.20454478263855,
+          "steps": 166,
+          "mean_batch_nodes": 32131.31325301205,
+          "mean_batch_edges": 52788.409638554214,
+          "peak_gpu_mem_gb": 2.0117440223693848
+        },
+        {
+          "epoch": 3,
+          "loss": 0.03820454858871827,
+          "wall_time_s": 51.16949796676636,
+          "steps": 166,
+          "mean_batch_nodes": 32158.801204819276,
+          "mean_batch_edges": 52795.57831325301,
+          "peak_gpu_mem_gb": 1.974836826324463
+        },
+        {
+          "epoch": 4,
+          "loss": 0.032357850235449265,
+          "wall_time_s": 50.4728684425354,
+          "steps": 166,
+          "mean_batch_nodes": 32142.32530120482,
+          "mean_batch_edges": 52790.48795180723,
+          "peak_gpu_mem_gb": 1.9538507461547852
+        },
+        {
+          "epoch": 5,
+          "loss": 0.025942019119589443,
+          "wall_time_s": 74.92232942581177,
+          "steps": 166,
+          "mean_batch_nodes": 32140.343373493975,
+          "mean_batch_edges": 52779.70481927711,
+          "peak_gpu_mem_gb": 1.96516752243042
+        },
+        {
+          "epoch": 6,
+          "loss": 0.023528160645166434,
+          "wall_time_s": 84.37484121322632,
+          "steps": 166,
+          "mean_batch_nodes": 32140.5,
+          "mean_batch_edges": 52799.15060240964,
+          "peak_gpu_mem_gb": 1.9667816162109375
+        },
+        {
+          "epoch": 7,
+          "loss": 0.02295291595755661,
+          "wall_time_s": 51.16205167770386,
+          "steps": 166,
+          "mean_batch_nodes": 32150.048192771083,
+          "mean_batch_edges": 52808.74096385542,
+          "peak_gpu_mem_gb": 1.9530787467956543
+        },
+        {
+          "epoch": 8,
+          "loss": 0.01913529374995774,
+          "wall_time_s": 51.20552635192871,
+          "steps": 166,
+          "mean_batch_nodes": 32143.59638554217,
+          "mean_batch_edges": 52796.72891566265,
+          "peak_gpu_mem_gb": 1.9665241241455078
+        },
+        {
+          "epoch": 9,
+          "loss": 0.018826115649215967,
+          "wall_time_s": 51.18602657318115,
+          "steps": 166,
+          "mean_batch_nodes": 32150.536144578313,
+          "mean_batch_edges": 52806.82530120482,
+          "peak_gpu_mem_gb": 1.963968276977539
+        },
+        {
+          "epoch": 10,
+          "loss": 0.016123593654427452,
+          "wall_time_s": 50.800880670547485,
+          "steps": 166,
+          "mean_batch_nodes": 32139.16265060241,
+          "mean_batch_edges": 52817.49397590361,
+          "peak_gpu_mem_gb": 1.960052490234375
+        },
+        {
+          "epoch": 11,
+          "loss": 0.015475100512246051,
+          "wall_time_s": 68.89636969566345,
+          "steps": 166,
+          "mean_batch_nodes": 32125.5,
+          "mean_batch_edges": 52784.50602409639,
+          "peak_gpu_mem_gb": 1.969383716583252
+        },
+        {
+          "epoch": 12,
+          "loss": 0.014242520003231713,
+          "wall_time_s": 89.66912794113159,
+          "steps": 166,
+          "mean_batch_nodes": 32130.5421686747,
+          "mean_batch_edges": 52774.22891566265,
+          "peak_gpu_mem_gb": 1.9671602249145508
+        },
+        {
+          "epoch": 13,
+          "loss": 0.013339257111817777,
+          "wall_time_s": 51.16567659378052,
+          "steps": 166,
+          "mean_batch_nodes": 32120.807228915663,
+          "mean_batch_edges": 52772.590361445786,
+          "peak_gpu_mem_gb": 1.9625792503356934
+        },
+        {
+          "epoch": 14,
+          "loss": 0.012642281374007643,
+          "wall_time_s": 51.290831327438354,
+          "steps": 166,
+          "mean_batch_nodes": 32134.0843373494,
+          "mean_batch_edges": 52776.427710843374,
+          "peak_gpu_mem_gb": 1.9830021858215332
+        },
+        {
+          "epoch": 15,
+          "loss": 0.012124557760600225,
+          "wall_time_s": 51.158541440963745,
+          "steps": 166,
+          "mean_batch_nodes": 32126.98795180723,
+          "mean_batch_edges": 52788.048192771086,
+          "peak_gpu_mem_gb": 1.9700627326965332
+        },
+        {
+          "epoch": 16,
+          "loss": 0.013105604080876044,
+          "wall_time_s": 49.76449275016785,
+          "steps": 166,
+          "mean_batch_nodes": 32137.006024096387,
+          "mean_batch_edges": 52792.0,
+          "peak_gpu_mem_gb": 1.9683880805969238
+        },
+        {
+          "epoch": 17,
+          "loss": 0.011641241405271443,
+          "wall_time_s": 81.5891387462616,
+          "steps": 166,
+          "mean_batch_nodes": 32158.39156626506,
+          "mean_batch_edges": 52819.1686746988,
+          "peak_gpu_mem_gb": 1.9704246520996094
+        },
+        {
+          "epoch": 18,
+          "loss": 0.011137161656361387,
+          "wall_time_s": 78.36655783653259,
+          "steps": 166,
+          "mean_batch_nodes": 32137.90361445783,
+          "mean_batch_edges": 52812.39156626506,
+          "peak_gpu_mem_gb": 1.9947400093078613
+        },
+        {
+          "epoch": 19,
+          "loss": 0.01047965965348756,
+          "wall_time_s": 51.24445176124573,
+          "steps": 166,
+          "mean_batch_nodes": 32136.626506024095,
+          "mean_batch_edges": 52806.89759036145,
+          "peak_gpu_mem_gb": 1.9732170104980469
+        },
+        {
+          "epoch": 20,
+          "loss": 0.011326875050933695,
+          "wall_time_s": 51.11968183517456,
+          "steps": 166,
+          "mean_batch_nodes": 32104.9156626506,
+          "mean_batch_edges": 52758.85542168675,
+          "peak_gpu_mem_gb": 1.9670867919921875
+        },
+        {
+          "epoch": 21,
+          "loss": 0.010336970460197204,
+          "wall_time_s": 51.21499037742615,
+          "steps": 166,
+          "mean_batch_nodes": 32113.37951807229,
+          "mean_batch_edges": 52754.867469879515,
+          "peak_gpu_mem_gb": 1.9545068740844727
+        },
+        {
+          "epoch": 22,
+          "loss": 0.010315325898006109,
+          "wall_time_s": 49.9189031124115,
+          "steps": 166,
+          "mean_batch_nodes": 32168.0,
+          "mean_batch_edges": 52812.3313253012,
+          "peak_gpu_mem_gb": 1.982187271118164
+        },
+        {
+          "epoch": 23,
+          "loss": 0.00998910680603999,
+          "wall_time_s": 80.68719244003296,
+          "steps": 166,
+          "mean_batch_nodes": 32136.09638554217,
+          "mean_batch_edges": 52784.93975903615,
+          "peak_gpu_mem_gb": 1.9893903732299805
+        },
+        {
+          "epoch": 24,
+          "loss": 0.010563194214545909,
+          "wall_time_s": 78.97524833679199,
+          "steps": 166,
+          "mean_batch_nodes": 32142.692771084337,
+          "mean_batch_edges": 52812.79518072289,
+          "peak_gpu_mem_gb": 1.9719948768615723
+        },
+        {
+          "epoch": 25,
+          "loss": 0.009518026802071696,
+          "wall_time_s": 51.165871381759644,
+          "steps": 166,
+          "mean_batch_nodes": 32125.385542168675,
+          "mean_batch_edges": 52778.42168674699,
+          "peak_gpu_mem_gb": 1.9610357284545898
+        },
+        {
+          "epoch": 26,
+          "loss": 0.009781980884250209,
+          "wall_time_s": 51.16836881637573,
+          "steps": 166,
+          "mean_batch_nodes": 32137.86746987952,
+          "mean_batch_edges": 52809.39759036145,
+          "peak_gpu_mem_gb": 1.963399887084961
+        },
+        {
+          "epoch": 27,
+          "loss": 0.00900911968145295,
+          "wall_time_s": 51.210612773895264,
+          "steps": 166,
+          "mean_batch_nodes": 32163.722891566264,
+          "mean_batch_edges": 52807.680722891564,
+          "peak_gpu_mem_gb": 1.9818658828735352
+        },
+        {
+          "epoch": 28,
+          "loss": 0.009504448344751474,
+          "wall_time_s": 49.430187463760376,
+          "steps": 166,
+          "mean_batch_nodes": 32132.32530120482,
+          "mean_batch_edges": 52812.5,
+          "peak_gpu_mem_gb": 1.991868019104004
+        },
+        {
+          "epoch": 29,
+          "loss": 0.008096249168878982,
+          "wall_time_s": 85.95215821266174,
+          "steps": 166,
+          "mean_batch_nodes": 32137.05421686747,
+          "mean_batch_edges": 52780.9578313253,
+          "peak_gpu_mem_gb": 1.968958854675293
+        },
+        {
+          "epoch": 30,
+          "loss": 0.00786780631618507,
+          "wall_time_s": 74.17255902290344,
+          "steps": 166,
+          "mean_batch_nodes": 32127.18674698795,
+          "mean_batch_edges": 52776.12048192771,
+          "peak_gpu_mem_gb": 1.957636833190918
+        },
+        {
+          "epoch": 31,
+          "loss": 0.008158622194552817,
+          "wall_time_s": 51.181458473205566,
+          "steps": 166,
+          "mean_batch_nodes": 32121.481927710844,
+          "mean_batch_edges": 52769.6686746988,
+          "peak_gpu_mem_gb": 1.9734811782836914
+        },
+        {
+          "epoch": 32,
+          "loss": 0.008363155938449305,
+          "wall_time_s": 51.16542601585388,
+          "steps": 166,
+          "mean_batch_nodes": 32158.14457831325,
+          "mean_batch_edges": 52807.1686746988,
+          "peak_gpu_mem_gb": 1.9557528495788574
+        },
+        {
+          "epoch": 33,
+          "loss": 0.008021328798831856,
+          "wall_time_s": 51.04758620262146,
+          "steps": 166,
+          "mean_batch_nodes": 32135.680722891568,
+          "mean_batch_edges": 52802.1686746988,
+          "peak_gpu_mem_gb": 1.9789934158325195
+        },
+        {
+          "epoch": 34,
+          "loss": 0.00835226852438379,
+          "wall_time_s": 52.96161222457886,
+          "steps": 166,
+          "mean_batch_nodes": 32148.12048192771,
+          "mean_batch_edges": 52803.8313253012,
+          "peak_gpu_mem_gb": 1.9709181785583496
+        },
+        {
+          "epoch": 35,
+          "loss": 0.00783874841788447,
+          "wall_time_s": 96.43745231628418,
+          "steps": 166,
+          "mean_batch_nodes": 32152.13855421687,
+          "mean_batch_edges": 52790.43975903615,
+          "peak_gpu_mem_gb": 1.9524450302124023
+        },
+        {
+          "epoch": 36,
+          "loss": 0.007726354117740889,
+          "wall_time_s": 59.29322075843811,
+          "steps": 166,
+          "mean_batch_nodes": 32142.32530120482,
+          "mean_batch_edges": 52795.319277108436,
+          "peak_gpu_mem_gb": 1.9709696769714355
+        },
+        {
+          "epoch": 37,
+          "loss": 0.007957013328812164,
+          "wall_time_s": 51.17241144180298,
+          "steps": 166,
+          "mean_batch_nodes": 32118.246987951807,
+          "mean_batch_edges": 52778.409638554214,
+          "peak_gpu_mem_gb": 1.9650888442993164
+        },
+        {
+          "epoch": 38,
+          "loss": 0.00795192354364343,
+          "wall_time_s": 51.269532918930054,
+          "steps": 166,
+          "mean_batch_nodes": 32160.51204819277,
+          "mean_batch_edges": 52807.8313253012,
+          "peak_gpu_mem_gb": 1.970850944519043
+        },
+        {
+          "epoch": 39,
+          "loss": 0.007432095045840974,
+          "wall_time_s": 48.29629874229431,
+          "steps": 166,
+          "mean_batch_nodes": 32144.409638554218,
+          "mean_batch_edges": 52798.590361445786,
+          "peak_gpu_mem_gb": 1.9641695022583008
+        },
+        {
+          "epoch": 40,
+          "loss": 0.007269128061640245,
+          "wall_time_s": 96.12702107429504,
+          "steps": 166,
+          "mean_batch_nodes": 32104.024096385543,
+          "mean_batch_edges": 52763.30722891566,
+          "peak_gpu_mem_gb": 1.9728937149047852
+        },
+        {
+          "epoch": 41,
+          "loss": 0.007423611481236406,
+          "wall_time_s": 64.83638191223145,
+          "steps": 166,
+          "mean_batch_nodes": 32142.21686746988,
+          "mean_batch_edges": 52795.6265060241,
+          "peak_gpu_mem_gb": 1.9543461799621582
+        },
+        {
+          "epoch": 42,
+          "loss": 0.007495771177640432,
+          "wall_time_s": 51.254053831100464,
+          "steps": 166,
+          "mean_batch_nodes": 32146.68674698795,
+          "mean_batch_edges": 52801.656626506025,
+          "peak_gpu_mem_gb": 1.9674906730651855
+        },
+        {
+          "epoch": 43,
+          "loss": 0.0071060844109371215,
+          "wall_time_s": 51.30114006996155,
+          "steps": 166,
+          "mean_batch_nodes": 32145.17469879518,
+          "mean_batch_edges": 52826.5843373494,
+          "peak_gpu_mem_gb": 1.97456693649292
+        },
+        {
+          "epoch": 44,
+          "loss": 0.007272351728135114,
+          "wall_time_s": 49.27994227409363,
+          "steps": 166,
+          "mean_batch_nodes": 32117.66265060241,
+          "mean_batch_edges": 52792.74698795181,
+          "peak_gpu_mem_gb": 1.9801950454711914
+        },
+        {
+          "epoch": 45,
+          "loss": 0.007608529414521553,
+          "wall_time_s": 86.95688772201538,
+          "steps": 166,
+          "mean_batch_nodes": 32143.343373493975,
+          "mean_batch_edges": 52806.7108433735,
+          "peak_gpu_mem_gb": 1.9609551429748535
+        },
+        {
+          "epoch": 46,
+          "loss": 0.006639879515972437,
+          "wall_time_s": 73.40988230705261,
+          "steps": 166,
+          "mean_batch_nodes": 32155.17469879518,
+          "mean_batch_edges": 52811.70481927711,
+          "peak_gpu_mem_gb": 1.9603195190429688
+        },
+        {
+          "epoch": 47,
+          "loss": 0.006959475811812129,
+          "wall_time_s": 51.3286292552948,
+          "steps": 166,
+          "mean_batch_nodes": 32149.5843373494,
+          "mean_batch_edges": 52817.34939759036,
+          "peak_gpu_mem_gb": 1.9603509902954102
+        },
+        {
+          "epoch": 48,
+          "loss": 0.006877716399269201,
+          "wall_time_s": 51.298428773880005,
+          "steps": 166,
+          "mean_batch_nodes": 32163.373493975905,
+          "mean_batch_edges": 52821.42168674699,
+          "peak_gpu_mem_gb": 1.9754834175109863
+        },
+        {
+          "epoch": 49,
+          "loss": 0.0066067119092534645,
+          "wall_time_s": 51.296425580978394,
+          "steps": 166,
+          "mean_batch_nodes": 32131.307228915663,
+          "mean_batch_edges": 52810.656626506025,
+          "peak_gpu_mem_gb": 1.9748363494873047
+        },
+        {
+          "epoch": 50,
+          "loss": 0.0069373994062834204,
+          "wall_time_s": 51.25620746612549,
+          "steps": 166,
+          "mean_batch_nodes": 32137.006024096387,
+          "mean_batch_edges": 52803.71686746988,
+          "peak_gpu_mem_gb": 1.9788808822631836
+        }
+      ]
+    }
+  ],
+  "aggregate": {},
+  "provenance": {
+    "timestamp_utc": "20261028T062445Z",
+    "git": {
+      "commit": "ab12e16be53490c6349e3736274d6a87765f0f51",
+      "dirty": false
+    },
+    "torch_threads": 4,
+    "gpu": "NVIDIA A2",
+    "versions": {
+      "python": "3.12.3",
+      "platform": "Linux-6.8.0-147-generic-x86_64-with-glibc2.39",
+      "torch": "2.11.0+cu128",
+      "torch_geometric": "2.8.0.post1"
+    }
+  }
+}

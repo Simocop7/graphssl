@@ -1,0 +1,91 @@
+\section{Better than what? Better than its start, rarely better than averaging}
+\label{sec:graph}
+
+Figure~\ref{fig:scoreboard} is the scoreboard of this paper. Each column is a graph, and each
+row compares pretrained GCNs with a baseline. Each cell gives the difference in accuracy points.
+We read it from the top.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\linewidth]{fig_scoreboard}
+  \caption{Pretrained GCNs against a baseline, one row per comparison and one column per graph.
+  Top: the shared recipe (mean of eight objectives and ten seeds) against each baseline. Bottom:
+  against propagated features under the four challenges of Section~\ref{sec:stress}. Every row
+  uses the best-on-validation probe; with one label per class it may also standardize with every
+  node's statistics (Appendix~\ref{app:e9}). WikiCS was added after the six graphs, as a test,
+  and was not tuned. Intervals and absolute scores are in Appendix~\ref{app:shared}.}
+  \label{fig:scoreboard}
+\end{figure}
+
+\subsection{Under the shared recipe}
+
+The first row compares the average pretrained GCN with its untrained start. It is ahead on every
+graph, by 0.3 (Amazon Photo) to 7.6 points (CiteSeer), with intervals above zero everywhere. The
+second row compares the same models with propagated features. They are behind on five of the six
+graphs, with intervals below zero. On PubMed the two are level ($-0.2$ points, interval $-0.5$
+to $+0.2$).
+
+The two rows disagree because the two baselines are far apart. On Cora the propagated features
+start 8.75 points above the untrained GCN, and training closes 6.85 of them. On the Amazon and
+Coauthor graphs both baselines already score 87 to 93\%, and training adds at most 1.3 points. The
+average also hides single methods: 5 of the 48 GCN objective--graph means score above propagated
+features, three of them on PubMed. Across all three backbones, 16 of 144 means do, by at most
+2.05 points (Appendix~\ref{app:shared}).
+
+\subsection{What would change the verdict?}
+\label{sec:stress}
+
+The second row invites four objections: the shared recipe is not each method's best; a
+practitioner uses the best method, not the average; self-supervision is meant for scarce labels;
+and these graphs, or their splits, may happen to suit averaging. We turned each objection into a
+test and, except for picking the best method, fixed its decision rule before running it. The
+lower rows of Figure~\ref{fig:scoreboard} give the outcomes: none puts pretraining ahead on most
+graphs. A fifth objection, that published methods report higher numbers, needs
+Section~\ref{sec:probe} first; we answer it in Section~\ref{sec:published}.
+
+\paragraph{Better recipes.}
+We tuned every method on every graph: 16 random configurations of all its settings (width, depth,
+normalization, dropout, learning rate, weight decay, number of steps, augmentation strength and
+the method's own hyperparameters) plus the shared recipe, keeping the best on validation and
+retraining it with five new seeds. Tuning lifts the average on every graph, the weakest methods
+most, but puts pretraining ahead of propagated features only on PubMed, by 1.35 points (interval
+1.26 to 1.44), with seven of the eight methods above (Appendix~\ref{app:e11}). Picking the single
+best tuned method per graph, on validation, also adds Cora: GraphCL is chosen there and on PubMed
+and leads by 1.7 points on both, while the chosen method is not ahead on the other four graphs.
+This analysis was decided after the search, so we read it as evidence for two pipelines, not for
+pretraining in general.
+
+\paragraph{Other labels, graphs and splits.}
+Scarce labels favor pretraining on particular graphs, not on most. With one labeled node per
+class it is ahead on Cora (+8.7 points) and Coauthor CS (+2.0); our rule asked for four graphs at
+one budget, and no budget from 1 to 20 labels per class reaches more than two
+(Appendix~\ref{app:e9}). On WikiCS \citep{mernyei2020wikics}, a graph used nowhere else in the
+study, we fixed a test after seeing the six: a lead of one point there would have restricted our
+statement to them. Pretraining is instead 0.8 points behind, and none of the eight methods is
+above (Appendix~\ref{app:e6}). Finally, the public splits of the citation graphs are small and
+fixed, so we rescored every model and the propagated features on ten random splits of each graph,
+with 10\% of the nodes for training, 10\% for validation and 80\% for testing. Pretraining is
+behind on all seven graphs, by 0.5 to 4.4 points, with every interval below zero
+(Appendix~\ref{app:e13}). Scored with our probe alone, the same splits had put it ahead on Cora
+and CiteSeer; Section~\ref{sec:probe} shows why.
+
+\subsection{Where averaging is the wrong baseline}
+\label{sec:boundary}
+
+On every graph so far, linked nodes tend to share a label, and that is what makes averaging
+work. On heterophilous graphs, where linked nodes tend to differ \citep{platonov2023heterophily},
+averaging can erase the signal. On Roman-empire, propagated features score 44.8\%, against
+64.5\% for the raw features. There the fixed baseline must keep the raw features: placing $X$,
+$\hat AX$ and $\hat A^2X$ side by side reaches 76.0\%. On Roman-empire, Amazon-ratings and
+Minesweeper, we compared each backbone with the best of these fixed representations, chosen on
+validation. No backbone's average is ahead by a point on any of the three graphs. The closest,
+the Transformer on Minesweeper, leads by 0.4 points of ROC-AUC (the score used for its two
+classes), and its untrained version scores higher still (Appendix~\ref{app:e10}).
+
+Changing only the labels has the same effect. The 169{,}343 papers of ogbn-arxiv have both a
+subject and a publication year \citep{hu2020ogb,lim2021linkx}. 65\% of the citations join papers
+with the same subject, but only 22\% join papers from the same period. On subjects, the average
+pretrained GCN trails propagated features by 1.0 point. On years it leads by 3.1, but the untrained GCN is
+already above them too, and against the side-by-side features the lead shrinks to 0.5
+(Appendix~\ref{app:arxiv-tasks}). The right fixed baseline depends on the graph and on the
+labels: keep the raw features beside the propagated ones.
