@@ -23,6 +23,9 @@
     E9 & training labels & 1, 2, 5, 10 or 20 per class; saved encoders on the six main graphs and WikiCS; standard and reduced validation sets & 10 \\
     E10 & graph family & Roman-empire, Amazon-ratings and Minesweeper; all objectives and backbones; fixed-feature references and graph statistics & 10 \\
     E11 & joint configuration & 16 random configurations plus the shared recipe per objective; GCN on six graphs; validation selection, then five held-out training seeds & 5 \\
+    E12 & published results & 30 published results of eight papers against $\hat A^2X$ under each paper's re-implemented evaluation; the official code of DGI, GraphMAE and CCA-SSG retrained on the three citation graphs; AFGRL's released embeddings & 10 \\
+    E13 & split & the E1 GCN models, WikiCS included, and $\hat A^2X$ on ten random 10/10/80 splits under the best-on-validation probe & -- \\
+    E14 & probe preprocessing; embedding scale & a factorial of linear probes (feature map $\times$ multinomial or one-vs-rest) on $X$, $\hat A^2X$ and the E1 GCNs of the citation graphs; the 100-step probe on rescaled embeddings of every E1 dataset and backbone & -- \\
     M & -- & label-free metrics of every saved model & -- \\
     \bottomrule
   \end{tabularx}
@@ -69,8 +72,9 @@ seed of GraphDINO, because the probe selects another penalty on nearly identical
 \begin{table}[!htbp]
   \centering
   \small
-  \caption{Datasets: size, raw edge homophily of the labels and the standard split. Edges are undirected pairs without self-loops. Raw homophily depends on class balance; Minesweeper has adjusted homophily near zero despite raw homophily of 0.68.}
+  \caption{Datasets: size, edge homophily of the labels (the share of edges joining two nodes with the same label), its adjusted version \citep{platonov2023characterizing} and the standard split. Edges are undirected pairs without self-loops. Adjusted homophily subtracts the share that the class sizes alone would give: 0 means no more same-label edges than chance. Minesweeper's raw homophily of 0.68 comes from its imbalanced classes.}
   \label{tab:datasets}
+  \setlength{\tabcolsep}{4pt}
   \input{../benchmarks/paper/figures/tab_datasets.tex}
 \end{table}
 
@@ -90,7 +94,7 @@ reconstructs masked node features with a graph attention decoder \citep{hou2022g
 
 \paragraph{Probe implementations.} On the six main datasets we use the following protocols (Table~\ref{tab:audit}).
 \begin{itemize}
-  \item \emph{100 Adam steps} (DGI, PyG-SSL): a linear layer with Xavier initialization trained
+  \item \emph{100 Adam steps} (DGI; PyG-SSL, \citealp{zheng2024pygssl}): a linear layer with Xavier initialization trained
   full-batch with Adam \citep{kingma2015adam} (learning rate 0.01, no weight decay) on the raw
   embeddings; test accuracy after the last step. We average 20 initializations; DGI's code
   averages 50.
@@ -138,7 +142,8 @@ Amazon and Coauthor graphs the standard split is the first of the ten and is cou
 \end{table}
 
 \paragraph{Validating the implementation.}
-With a 256-unit encoder and supervised training adapted from \citet{kipf2017gcn},
+The models are implemented in PyTorch \citep{paszke2019pytorch} with PyTorch Geometric
+\citep{fey2019pyg}. With a 256-unit encoder and supervised training adapted from \citet{kipf2017gcn},
 our classification head reaches 81.4, 69.5 and
 78.4\% on Cora, CiteSeer and PubMed, 0.1 to 0.8 points below the published 81.5, 70.3 and 79.0.
 With the BGRL pretraining recipe and our regularized probe on ogbn-arxiv, our BGRL reaches 71.3\% test accuracy over
@@ -173,7 +178,7 @@ what had been seen by then. The prespecified rules are reproduced in
 the commits belong to a development history that also holds private notes and is not part of the
 released repository. The rules of E9 to E13 are evaluated in Section~\ref{sec:stress} and
 detailed in Appendices~\ref{app:e9}, \ref{app:e10}, \ref{app:e11}, \ref{app:e12}
-and~\ref{app:e13}. Where the record of what had been seen proved incomplete, a correction was
+and~\ref{app:e13}; those of E14 in Section~\ref{sec:probe} and Appendix~\ref{app:e14}. Where the record of what had been seen proved incomplete, a correction was
 committed before the affected results were read; the table includes it.
 
 {\small
@@ -200,6 +205,7 @@ committed before the affected results were read; the table includes it.
     E11 joint tuning & 2026-11-26 06:03 & \texttt{8afa4a5} & 2026-11-26 06:56 & every result of E1--E8 on the six graphs; per-step timings; a first draw with widths up to 1{,}024, replaced before any real run after it ran out of GPU memory in a 3-step preflight, with no score read \\
     E12 published results & 2026-12-09 04:44 & \texttt{e6338f0} & 2026-12-09 04:55 & every result of E1--E11; the published tables and the official evaluation code of the eight papers; $\hat A^2X$ and $X$ on the study's binary features under four probes (E6, public split and random split 0); a three-node check of the DGL installation. No E12 score and no official run. A correction (AFGRL's WikiCS features are the raw ones, as its code loads them) was committed at \texttt{c48d282} (05:06), before any AFGRL score \\
     E13 random splits & 2026-12-09 07:27 & \texttt{7bfafe4} & 2026-12-09 08:14 & every result above, including the random-split differences under our probe alone; best-on-validation scores of $\hat A^2X$ and $X$ on other random 10/10/80 splits from E12 (GCA's and CCA-SSG's protocols on the Amazon and Coauthor graphs, no encoder), recorded by a correction before any E13 score was read (\texttt{72e2ed8}); after the commit, a timing preflight whose scores were deleted unread \\
+    E14 probe preprocessing and scale & 2026-12-09 16:29 & \texttt{bc9b24e} & 2026-12-09 16:31 & every result above, including our probe, liblinear and the two Adam probes on $\hat A^2X$ (E6), all-node standardization at 20 labels per class (E9), which suggested that it recovers part of the gap, and the three-seed scale control on Coauthor CS. No fit with the common solver, no one-vs-rest fit without unit-norm rows, no norm-matched fit beyond those three seeds; after the commit, a timing preflight whose scores were deleted unread \\
     \bottomrule
 \end{longtable}
 }
@@ -248,7 +254,8 @@ on it.
   the raw features, on the features propagated twice over the normalized adjacency ($\hat A^2X$)
   and on their first 256 principal components; the untrained GCN and the eight GCN objectives
   (mean, and range over objectives) over 10 seeds. $D$: the average GCN objective minus $\hat
-  A^2X$, with its original 95\% interval (seeds resampled within each objective). Last column: trained models of any backbone above
+  A^2X$, with its original 95\% interval (seeds resampled within each objective; the joint interval
+  is in Table~\ref{tab:four-references}). Last column: trained models of any backbone above
   $\hat A^2X$. ogbn-arxiv and its year labels (arxiv-year): our probe only, three seeds; the
   dense features of ogbn-arxiv have fewer than 256 dimensions, so no PCA. WikiCS is the prespecified follow-up. The ogbn-arxiv feature rows use CPU and encoder rows use the A2 GPU.}
   \label{tab:propagation}
@@ -577,6 +584,75 @@ trained ones, within 7\%.
   and $k$NN; standard split, 10 seeds.}
   \label{tab:e7}
   \resizebox{\linewidth}{!}{\input{../benchmarks/paper/figures/tab_e7.tex}}
+\end{table}
+
+\FloatBarrier
+\section{E14: what moves the baselines}
+\label{app:e14}
+
+\paragraph{Why and design.} Two results of Section~\ref{sec:probe-ours} rested on comparisons
+that changed several things at once, or covered one setting. Our probe and liblinear differ in
+their feature map (each coordinate standardized with the training nodes' statistics, or each
+node's vector scaled to unit length), in their formulation (multinomial or one-vs-rest), in
+their solver and in their penalty grid. The scale control covered one graph and backbone with
+three seeds. E14 fixed two rules before any run (Table~\ref{tab:prereg}). E14a refits every
+representation of the citation graphs ($X$, $\hat A^2X$, the ten untrained and eighty pretrained
+GCNs of E1 with their stored statistics, public splits) with eight probes that share one solver
+(scikit-learn's L-BFGS \citep{pedregosa2011sklearn} run to convergence, intercept unpenalized) and one penalty search
+($C\in\{2^{-10},\dots,2^{10}\}$, chosen on validation): four feature maps crossed with the two
+formulations. Our probe and liblinear are refitted beside them. E14b repeats the scale control of
+Appendix~\ref{app:attribution} on every dataset and backbone of E1, with ten seeds and the 100-step
+probe (20 initializations, as in E7), on three versions of each embedding: with stored statistics,
+the same rescaled to a common size, and with statistics recomputed from the graph. Our probe's
+gains are those of E7: a probe that standardizes is unchanged by one positive factor.
+
+\paragraph{E14a: the feature map, not the classifier.} The two corners of the factorial that stand
+for our probe and liblinear reproduce them within 0.7 points (Table~\ref{tab:e14-factorial}). On
+$\hat A^2X$ they are 11.2 points apart on Cora, 26.0 on CiteSeer and 4.4 on PubMed. Starting from
+our probe's corner, changing only the formulation recovers at most 3\% of the gap. Standardizing with
+every node's statistics recovers 54\% on Cora and 66\% on CiteSeer, unit-norm rows 91 and 101\%,
+and no rescaling at all 99 and 102\%. By the rule, Section~\ref{sec:probe} names the feature map.
+The same rescaling lowers the raw features (Cora: 58.6\% unscaled, 52.7\% standardized), while the
+pretrained mean moves by 0.2 to 0.5 points across the eight probes on each graph. For the
+standardized $\hat A^2X$ of Cora and CiteSeer, validation picks the strongest penalty of the grid.
+Every fit converged. Why standardizing with the training nodes' statistics hurts was not tested.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{E14a: test accuracy (\%) of each representation under eight probes that share one solver
+  and one penalty search, public splits. $P=\hat A^2X$; $U$ and $T$ are means over ten untrained
+  GCNs and over eight objectives $\times$ ten seeds. Below the line, our probe and liblinear refitted
+  on the same embeddings.}
+  \label{tab:e14-factorial}
+  \resizebox{\linewidth}{!}{\input{../benchmarks/paper/figures/tab_e14_factorial.tex}}
+\end{table}
+
+\paragraph{E14b: the size of the untrained embeddings.} Over the nine many-label settings, the
+100-step probe's extra gain over our probe is 6.45 points on average with stored statistics, 2.29
+after rescaling and 0.57 with statistics recomputed from the graph (Table~\ref{tab:e14-scale}).
+Rescaling thus removes $R=0.71$ of what recomputing removes, and by the rule
+Section~\ref{sec:probe} says that size accounts for most of the effect. It removes less than half
+for the GIN on Amazon Computers and Amazon Photo, where rescaling barely moves the untrained score
+(65.3 to 66.5\% and 80.4 to 80.7\%) while recomputing the statistics raises it by 11.3 and 3.4
+points. On Coauthor CS with a GCN the ten seeds repeat the three-seed control: the gain falls
+from 9.5 to 1.3 points with rescaling and to 1.8 with recomputed statistics; they replace it in
+Figure~\ref{fig:measurement}. With the Transformer on the two Amazon graphs the extra gain is under one point to begin with,
+and neither change lowers it. Rescaling moves the pretrained means by at most 0.2 points in the
+nine settings, and with stored statistics this run reproduces E7's 100-step gains exactly. On the
+citation graphs, with few labels, the 100-step probe reports at most 0.7 points more than our
+probe in eight of the nine settings, often less; the exception, the GIN on PubMed ($+11.6$),
+shrinks to 3.2 with rescaling and to $-0.6$ with recomputed statistics.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{E14b: the untrained encoder under the 100-step probe, and the probe's extra gain ($G$
+  with the 100-step probe minus $G$ with our probe, in points), with the stored statistics, after
+  rescaling each embedding to the mean size of that seed's pretrained embeddings, and with
+  statistics recomputed from the graph. Our probe's $G$ (stored statistics) is unchanged by the
+  rescaling, since it standardizes each coordinate. Ten seeds; each 100-step fit averages 20
+  initializations.}
+  \label{tab:e14-scale}
+  \resizebox{\linewidth}{!}{\input{../benchmarks/paper/figures/tab_e14_scale.tex}}
 \end{table}
 
 \FloatBarrier

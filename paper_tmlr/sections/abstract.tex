@@ -1,16 +1,18 @@
-Self-supervised pretraining is meant to give graph neural networks better node representations.
-Better than what? We pretrain three network architectures with eight self-supervised methods on
-six node-classification graphs, with one shared recipe, and score the frozen representations
-with linear classifiers. The average pretrained graph convolutional network beats its own
-random-weight start on every graph, by 0.3 to 7.6 accuracy points, yet trails a model with
-nothing to pretrain, each node's features averaged with its neighbors' twice, on five graphs and
-ties it on the sixth. Tuning each method puts pretraining ahead only on PubMed, and ten random
-splits of each graph put it ahead nowhere. Published recipes do better: with one regularized
-classifier on both sides, which nearly halves their margins, the official code of GraphMAE and
-CCA-SSG still beats the averaged features by at least a point on Cora and PubMed. Our comparison
-with averaging therefore describes this study's shared and tuned recipes. The baselines are the
-fragile end of every comparison: changing only how they are measured moves them by up to 25.5
-points and the pretrained networks by less than half a point, enough to shrink a commonly
-reported gain from 9.5 to 1.8 points. Which method wins depends on the architecture far more than
-on the classifier. A pretraining gain should name its baseline and say how both of its ends were
-measured.
+How much does graph self-supervised pretraining improve node representations, and how much of the
+measured gain depends on the evaluation protocol? We distinguish improvement over a randomly
+initialized encoder from the advantage over fixed graph feature propagation. Across eight
+self-supervised objectives, three encoder architectures and six node-classification benchmarks,
+the average pretrained GCN under a shared training recipe improves over random initialization on
+all six graphs, yet falls below two-step feature propagation on five, with an inconclusive
+comparison on the sixth. Method-specific tuning and validation-based method selection narrow this
+gap; official GraphMAE and CCA-SSG implementations outperform propagation on Cora and PubMed.
+We find that evaluation choices can affect the baselines much more than the pretrained encoders.
+On two citation graphs, changing the linear probe reverses the apparent advantage of pretraining.
+On Coauthor CS, recalibrating BatchNorm statistics at fixed weights reduces the gain reported by
+a 100-step probe from 9.5 to 1.8 percentage points. Across these comparisons, baseline accuracy
+changes by up to 25.5 points, while mean pretrained accuracy changes by less than half a point.
+Matched evaluations of official implementations reduce their average advantage over propagation
+from 2.5 to 1.4 points, but several advantages remain. Finally, objective rankings are more
+consistent across linear probes than across encoder architectures. These results motivate reporting
+both reference baselines, the evaluation protocol for each representation, and the procedure used
+to select a pretraining method.

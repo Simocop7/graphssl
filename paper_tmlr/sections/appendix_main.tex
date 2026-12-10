@@ -2,9 +2,46 @@
 \label{app:main}
 
 This appendix gives the material the main text summarizes, in its order: how results are
-averaged (Section~\ref{sec:setup}), the absolute scores and intervals of the scoreboard and the
+averaged (Section~\ref{sec:setup}), the absolute scores and intervals of Figure~\ref{fig:scoreboard} and the
 details of each follow-up (Section~\ref{sec:graph}), the interventions on the measurement of the
 starting point (Section~\ref{sec:probe}), and the two ogbn-arxiv tasks.
+Table~\ref{tab:guide} maps each statement of the main text to the experiment behind it (the
+experiments are listed in Table~\ref{tab:design}) and to the appendix that details it.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Where the evidence for each statement of the main text is.}
+  \label{tab:guide}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X l l@{}}
+    \toprule
+    Statement & Experiment & Appendix \\
+    \midrule
+    \multicolumn{3}{@{}l}{\emph{Section~\ref{sec:graph}: comparing pretraining with two baselines}} \\
+    The average pretrained GCN beats its untrained start and trails $\hat A^2X$ & E1, E6 & \ref{app:shared}, \ref{app:e6} \\
+    Single objectives, other backbones, width-matched $\hat A^2X$ & E6 & \ref{app:shared}, \ref{app:followups} \\
+    Tuned recipes; one objective chosen on validation & E11 & \ref{app:e11}, \ref{app:attribution} \\
+    One to twenty training labels per class & E9 & \ref{app:e9} \\
+    WikiCS, a graph outside the design & E6 & \ref{app:e6} \\
+    Ten random splits & E13 & \ref{app:e13} \\
+    Heterophilous graphs; the wider fixed family & E10 & \ref{app:e10}, \ref{app:attribution} \\
+    Subjects and years of ogbn-arxiv & E1, E7 & \ref{app:arxiv-tasks} \\
+    \multicolumn{3}{@{}l}{\emph{Section~\ref{sec:probe}: evaluation sensitivity of pretraining gains}} \\
+    The probe moves the propagated features; what in the probe does it & E2, E6, E14 & \ref{app:e6}, \ref{app:e14} \\
+    Normalization statistics move the untrained encoder & E7 & \ref{app:measurement}, \ref{app:e7} \\
+    The size of the embeddings alone & E14 & \ref{app:measurement}, \ref{app:e14} \\
+    Published results and the official code & E12 & \ref{app:e12} \\
+    BGRL's published recipe on ogbn-arxiv & -- & \ref{app:arxiv} \\
+    \multicolumn{3}{@{}l}{\emph{Section~\ref{sec:robust}: objective rankings across probes and architectures}} \\
+    Rankings across probes and backbones; seed-split control & E1, E2 & \ref{app:tables} \\
+    Rankings across optimizers, learning rates and budgets & E3, E4, E5 & \ref{app:e3e5} \\
+    \multicolumn{3}{@{}l}{\emph{Protocol, rules and development}} \\
+    Shared protocol, datasets, probes & -- & \ref{app:protocol} \\
+    Rules fixed in advance and what was seen before each & all & \ref{app:prereg} \\
+    Exploratory: variance shares, embedding similarity, label-free metrics & E1, M & \ref{sec:synthesis} \\
+    Errors the untrained baseline exposed; same seeds on another machine & -- & \ref{sec:details}, \ref{sec:seeds} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
 
 \subsection{Averaging and uncertainty}
 \label{app:uncertainty}
@@ -27,24 +64,16 @@ comparisons, and the majority rules are decision criteria, not simultaneous sign
 \subsection{The shared recipe: absolute scores and intervals}
 \label{app:shared}
 
-Table~\ref{tab:four-references} gives the absolute scores behind the first two rows of the
-scoreboard, and Figure~\ref{fig:propagation} their intervals. On Coauthor CS both baselines
-already exceed 91\%, which leaves little room to improve.
-
-\begin{table}[htb]
-  \centering\small
-  \caption{Absolute scores behind the two comparisons. Test accuracy (\%), with the
-  best-on-validation probe applied separately to each representation. The GCN columns use the
-  shared recipe and ten seeds; the pretrained column averages eight objectives. These untrained
-  encoders are not the baselines of differently configured tuned models.}
-  \label{tab:four-references}
-  \input{../benchmarks/paper/figures/tab_four_references.tex}
-\end{table}
+Table~\ref{tab:four-references} (Section~\ref{sec:graph}) gives the absolute scores behind the
+first two rows of Figure~\ref{fig:scoreboard}, and Figure~\ref{fig:propagation} their intervals next to those
+of our probe alone. On Coauthor CS both baselines already exceed 91\%, which leaves little room
+to improve. The untrained encoders of the shared recipe are not the baselines of the differently
+configured tuned models (Appendix~\ref{app:attribution}).
 
 \begin{figure}[htb]
   \centering
   \includegraphics[width=\linewidth]{fig_gcn_baselines}
-  \caption{The first two rows of the scoreboard with their intervals. Each marker averages eight
+  \caption{The first two rows of Figure~\ref{fig:scoreboard} with their intervals. Each marker averages eight
   objective means on a fixed split; positive values favor pretraining. Whiskers are 95\%
   percentile intervals from resampling ten whole seeds across objectives and their shared
   untrained encoder. Filled markers use the best-on-validation probe; open circles score every
@@ -68,7 +97,7 @@ propagated features (Table~\ref{tab:propagation}).
 \subsection{The follow-ups in detail}
 \label{app:followups}
 
-Figure~\ref{fig:stress} gives the intervals behind the challenge rows of the scoreboard, the
+Figure~\ref{fig:stress} gives the intervals behind the lower rows of Figure~\ref{fig:scoreboard}, the
 whole label-budget grid and the heterophilous graphs. The rules are in
 Table~\ref{tab:prereg}; each appendix of the corresponding test gives the design.
 
@@ -129,8 +158,8 @@ points below. Prior exposure included published WikiCS results and short pilots
 74.4\% and would reverse the comparison ($D=+4.3$).
 
 \paragraph{Heterophilous graphs.}
-These graphs have low adjusted homophily; Minesweeper still has a raw edge homophily of 0.68
-because its classes are imbalanced, and it has two classes, scored by ROC-AUC. The side-by-side
+These graphs have adjusted homophily between $-0.05$ and 0.14 (Table~\ref{tab:datasets});
+Minesweeper still has a raw edge homophily of 0.68 because its classes are imbalanced, and it has two classes, scored by ROC-AUC. The side-by-side
 features reach 76.0\% on Roman-empire and 89.4 ROC-AUC points on Minesweeper. On Roman-empire
 and Minesweeper the Transformer comes closest to the fixed baseline, 5.6 points behind and
 $0.44\ [0.40,0.47]$ ahead, while the GCN, which also averages over neighbors, trails by 30 and 18
@@ -152,10 +181,9 @@ are unchanged. This analysis was decided after the results and alters no rule
 (Appendix~\ref{app:attribution}).
 
 \paragraph{Width and other checks.}
-Under the best-on-validation probe, a projection of the Cora propagated features onto 256
-principal components keeps 81.5\% accuracy, close to 82.0\% and above the mean pretrained GCN. The
-width-matched control is weaker on Amazon Computers (88.0\%) and WikiCS (78.7\%), where the mean
-pretrained GCN exceeds it (Table~\ref{tab:propagation}), so the full-width baseline matters.
+The width-matched propagated features $P_{256}$ of Table~\ref{tab:four-references} lose at most
+0.5 points on the citation graphs, Amazon Photo and Coauthor CS, but 1.5 on Amazon Computers and
+WikiCS, where the mean pretrained GCN exceeds them: there, the full-width baseline matters.
 Recomputing normalization statistics and row-normalizing the input features leave the average
 below propagated features on the graphs tested. Two narrower forms of tuning, choosing the
 optimizer and learning rate or a checkpoint up to 3{,}000 steps on validation, also leave it
@@ -203,7 +231,8 @@ pretrained representations, without labels. A fit from a fixed initialization, w
 number of steps or a fixed penalty, is not invariant to such a multiplication. Rescaling does not
 reproduce every effect of recomputing the statistics, which also changes intermediate
 activations. Appendix~\ref{app:attribution} adds fixed multipliers of 0.1 and 10. This control was
-decided after the results.
+decided after the results; E14b repeated it with ten seeds on all nine many-label settings, under
+a rule fixed in advance (Appendix~\ref{app:e14}, Table~\ref{tab:e14-scale}).
 
 \begin{table}[htb]
   \centering\small

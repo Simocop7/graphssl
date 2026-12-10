@@ -641,16 +641,16 @@ def fig_cora_line(analysis: Path, out: Path) -> None:
     # Fixed features above the line (no encoder), encoders below it.
     for v, name, ha, col in [
         (x, r"Raw features $X$", "center", INK_2),
-        (p, r"Propagated features $\hat A{}^2X$", "right", INK),
+        (p, r"Propagated features $P$", "right", INK),
     ]:
         ax.plot(v, 0, "s", ms=8, color=col, zorder=3)
         dx = 0.45 if ha == "right" else 0
         ax.text(v + dx, 0.62, f"{name}  {v:.1f}", ha=ha, va="center", fontsize=9, color=INK,
                 fontweight="bold")  # fmt: skip
-        ax.text(v + dx, 0.36, "nothing trained", ha=ha, va="center", fontsize=8, color=INK_2)
+        ax.text(v + dx, 0.36, "no network to train", ha=ha, va="center", fontsize=8, color=INK_2)
     for v, name, sub, ha, face in [
-        (u, "Untrained GCN", "random weights", "right", "white"),
-        (t, "Pretrained GCN", "mean of 8 objectives", "left", blue),
+        (u, "Untrained GCN $U$", "random weights", "right", "white"),
+        (t, "Pretrained GCN $T$", "mean of 8 objectives", "left", blue),
     ]:
         ax.plot(v, 0, "o", ms=8, mfc=face, mec=blue, mew=1.6, zorder=3)
         dx = 0.45 if ha == "right" else -0.45
@@ -690,21 +690,21 @@ def scoreboard_rows(analysis: Path) -> list[tuple[str, list[tuple[str, dict]]]]:
     budgets = pd.read_csv(analysis / "e9" / "cells.csv")
     one = budgets[(budgets.backbone == "gcn") & (budgets.reference == "propagated A^2X")
                   & (budgets.val == "standard") & (budgets.k == 1)].set_index("dataset")  # fmt: skip
-    challenges = [
-        ("each objective tuned", row(tuned, "D", "lo")),
-        ("best tuned objective (on validation)", row(selected, "D", "lo")),
-        ("only 1 label per class", row(one, "D", "lo")),
-    ]
+    data = [("1 training label per class", row(one, "D", "lo"))]
     e13 = analysis / "e13" / "cells.csv"
     if e13.exists():
         splits = pd.read_csv(e13).set_index("dataset")
-        challenges.append(("ten random splits", row(splits, "D", "lo")))
+        data.append(("ten random 10/10/80 splits", row(splits, "D", "lo")))
     return [
-        ("Shared recipe, mean of 8 objectives", [
+        ("Shared recipe: mean of 8 objectives, 10 seeds", [
             ("vs its untrained start", row(e6, "gain", "gain_lo")),
             ("vs propagated features", row(e6, "D", "D_block_lo")),
         ]),
-        ("Four challenges, vs propagated features", challenges),
+        ("Tuned recipes vs propagated features: 5 new seeds", [
+            ("mean of 8 tuned objectives", row(tuned, "D", "lo")),
+            ("one objective chosen on validation", row(selected, "D", "lo")),
+        ]),
+        ("Shared recipe vs propagated features, other labels and splits", data),
     ]  # fmt: skip
 
 
@@ -746,7 +746,8 @@ def fig_scoreboard(analysis: Path, out: Path) -> None:
     ax.grid(False)
     ax.text(-0.52, y + 0.1, "Pretrained minus baseline, in accuracy points. Blue: pretraining "
             "ahead; orange: behind.\nOutlined: ahead by at least one point, with a 95% interval "
-            "above zero.", transform=ax.get_yaxis_transform(), ha="left", va="top", fontsize=8,
+            "above zero. Other blue cells do not meet this margin.",
+            transform=ax.get_yaxis_transform(), ha="left", va="top", fontsize=8,
             color=INK_2, linespacing=1.4)  # fmt: skip
     fig.tight_layout(pad=0.3)
     save(fig, out / "fig_scoreboard")
@@ -776,15 +777,15 @@ def measurement_moves(analysis: Path) -> list[dict]:
         "measure": "G", "before": float(cs.at["running", "mean_gain"]),
         "after": float(cs.at["graph", "mean_gain"]),
     })  # fmt: skip
-    scale = pd.read_csv(analysis / "attribution" / "scale_summary.csv")
-    scale = scale[scale.protocol == "adam100"].set_index("condition")
+    # E14b: the ten-seed rescaling control (it replaces the three-seed one of the attribution run).
+    scale = pd.read_csv(analysis / "e14" / "scale.csv").set_index(["dataset", "backbone"])
+    sc = scale.loc[("CoauthorCS", "gcn")]
     rows.append({
         "title": "Coauthor CS: embeddings rescaled to a common size (100-step probe)",
         "baseline": "untrained GCN",
-        "base": (float(scale.at["x1", "U"]), float(scale.at["norm_matched", "U"])),
-        "pre": (float(scale.at["x1", "T"]), float(scale.at["norm_matched", "T"])),
-        "measure": "G", "before": float(scale.at["x1", "G"]),
-        "after": float(scale.at["norm_matched", "G"]),
+        "base": (float(sc.U_stored), float(sc.U_norm_matched)),
+        "pre": (float(sc.T_stored), float(sc.T_norm_matched)),
+        "measure": "G", "before": float(sc.G100_stored), "after": float(sc.G100_norm_matched),
     })  # fmt: skip
     return rows
 
@@ -1301,8 +1302,9 @@ def fig_published(analysis: Path, out: Path) -> None:
         ax.plot([own, fair], [yi, yi], color=SERIES[0], lw=0.8, alpha=0.45, zorder=2)
         if ci is not None:
             ax.hlines(yi, ci[0], ci[1], color=SERIES[0], lw=2.2, zorder=3)
-        ax.plot(own, yi, marker="o", ms=5, mfc="white", mec=SERIES[0], mew=1.3, ls="", zorder=4)
-        ax.plot(fair, yi, marker="o", ms=5, color=SERIES[0], ls="", zorder=5)
+        shape = "o" if ci is not None else "D"  # diamonds: AFGRL's released embeddings
+        ax.plot(own, yi, marker=shape, ms=5, mfc="white", mec=SERIES[0], mew=1.3, ls="", zorder=4)
+        ax.plot(fair, yi, marker=shape, ms=5, color=SERIES[0], ls="", zorder=5)
     ax.set_yticks(y, [r[0] for r in rows], fontsize=8)
     for tick, r in zip(ax.get_yticklabels(), rows, strict=True):
         tick.set_fontweight("bold" if r[4] else "normal")
@@ -1316,10 +1318,12 @@ def fig_published(analysis: Path, out: Path) -> None:
     handles = [
         plt.Line2D([], [], marker="o", ms=5, mfc="white", mec=SERIES[0], mew=1.3, ls=""),
         plt.Line2D([], [], marker="o", ms=5, color=SERIES[0], ls="-", lw=2.2),
+        plt.Line2D([], [], marker="D", ms=5, color=SERIES[0], ls=""),
     ]
     legend_below(fig, handles, ["Each paper's own probe on both sides",
-                                "The best-on-validation probe on both sides, 95% interval"],
-                 ncol=2)  # fmt: skip
+                                "Best-on-validation rule on both sides, 95% interval",
+                                "Released embeddings (AFGRL), no interval"],
+                 ncol=3)  # fmt: skip
     fig.tight_layout(rect=(0, 0.07, 1, 1))
     save(fig, out / "fig_published")
 
@@ -1450,14 +1454,15 @@ def write_table(out: Path, name: str, lines: list[str]) -> None:
 
 def tab_datasets(analysis: Path, out: Path) -> None:
     s = pd.read_csv(analysis / "datasets.csv").set_index("dataset")
-    lines = [r"\begin{tabular}{lrrrrrrrr}", r"\toprule",
-             r"Dataset & Nodes & Edges & Features & Classes & Homophily & Train & Val. & Test \\",
+    lines = [r"\begin{tabular}{lrrrrrrrrr}", r"\toprule",
+             r"Dataset & Nodes & Edges & Features & Classes & Homophily & Adjusted & Train & Val. & Test \\",
              r"\midrule"]  # fmt: skip
     for d in s.index:
         r = s.loc[d]
         cells = [f"{int(r[c]):,}".replace(",", "{,}")
                  for c in ["nodes", "edges", "features", "classes"]]  # fmt: skip
         cells.append(f"{r.edge_homophily:.2f}")
+        cells.append(f"{r.adjusted_homophily:.2f}".replace("-", "$-$"))
         cells += [f"{int(r[c]):,}".replace(",", "{,}") for c in ["train", "val", "test"]]
         lines.append(" & ".join([DATASET_NAMES.get(d, d), *cells]) + r" \\")
     lines += [r"\bottomrule", r"\end{tabular}"]

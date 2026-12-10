@@ -1,59 +1,71 @@
 \section{Introduction}
 \label{sec:intro}
 
-Self-supervised pretraining trains a graph neural network without labels, on a task the graph
-poses itself: for example, recognizing two randomly perturbed copies of the same node as the
-same node. The trained network is then frozen. It turns every node into a vector, and a linear
-classifier learns to predict labels from these vectors using a few labeled nodes. If pretraining
-works, these vectors should serve the classifier better than what one gets without it.
+Self-supervised pretraining learns node representations from graph structure and features without
+using labels. A common way to evaluate these representations is to freeze the encoder and train a
+linear classifier on labeled nodes. If pretraining is useful, the resulting representations should
+support better predictions than representations obtained without it.
 
-Better than what? Figure~\ref{fig:cora} places four answers on one accuracy line for the Cora
-citation graph. A graph convolutional network (GCN) with random weights scores 73.2\%.
-Pretraining the same network raises this to 80.1\%, on average over eight self-supervised
-methods: a gain of 6.85 points. But averaging each paper's word features with those of its
-citation neighbors, twice, scores 82.0\%, and there is nothing to train. We call these the
-propagated features. The pretrained network is better than random and worse than averaging.
+Better than what? Figure~\ref{fig:cora} illustrates two answers on the Cora citation graph. A graph
+convolutional network (GCN) with random weights scores 73.2\%. Pretraining the same architecture
+raises this to 80.1\%, on average over eight self-supervised objectives: a gain of 6.85 percentage
+points. Yet applying two steps of degree-normalized feature propagation to the input features
+reaches 82.0\% without training an encoder. The pretrained GCN is better than random and worse
+than averaging.
+
+Even this comparison depends on the evaluation protocol. If the probe standardizes each feature
+coordinate using the labeled training nodes, propagated features score 71.5\% instead of 82.0\%.
+Pretraining then appears to lead by 8.5 points, although the mean pretrained score changes by
+only 0.1 points (Section~\ref{sec:probe}). No encoder weights have changed. The same representations
+can therefore support different conclusions about the value of pretraining.
 
 \begin{figure}[htb]
   \centering
   \includegraphics[width=\linewidth]{fig_cora_line}
-  \caption{Four representations of the Cora nodes, each scored by a linear classifier (test
-  accuracy). Squares need no training; circles are the same GCN before and after
-  self-supervised pretraining, averaged over eight methods and ten seeds. Pretraining gains
-  6.85 points over the random start and still ends 1.90 points below the propagated features.}
+  \caption{Test accuracy on Cora under the shared training recipe and the validation-selected
+  probe rule (Section~\ref{sec:setup}). Squares denote fixed features; circles denote the GCN
+  before and after self-supervised pretraining (ten matched seeds, eight objectives averaged
+  for the pretrained score). Pretraining improves over random initialization by 6.85 points but
+  falls 1.90 points below fixed propagation. Differences are computed before rounding.}
   \label{fig:cora}
 \end{figure}
 
-The two baselines answer different questions. The untrained network asks whether training
-improved the network. The propagated features ask whether training a network was worth it at all,
-compared with a fixed, cheap use of the same graph. A real improvement can lose the second
-comparison. Neither baseline is new: averaging with neighbors is simplified graph convolution
-\citep{wu2019sgc}, and DGI and BGRL report untrained networks
-\citep{velickovic2019dgi,thakoor2022bgrl}. What is new is measuring both on the same models,
-on one controlled grid (eight methods, three network architectures, six standard
-node-classification graphs, one shared training recipe), testing what would overturn the result,
-and showing that the answer depends on how the baselines are measured, in our grid and in
-published results. We make three findings and one recommendation:
+The two baselines answer different questions. The untrained encoder measures improvement over
+the starting point of a particular architecture. The propagated features test whether the learned
+representation outperforms a simple alternative that uses the graph without training an encoder.
+Neither baseline is new: fixed propagation is the basis of simplified graph convolution
+\citep{wu2019sgc}, and DGI and BGRL report untrained encoders
+\citep{velickovic2019dgi,thakoor2022bgrl}. Our contribution is to study the two comparisons together
+and to isolate how evaluation choices change their interpretation. This differs from benchmarks
+that study how tuning and downstream tasks change method rankings \citep{ma2024gcleval} or
+compare tuned SSL with supervised training \citep{eremeev2026benchmarking}.
+
+We use three complementary experimental settings: a controlled grid with a shared training
+recipe, method-specific tuning under a fixed search budget, and evaluations of official
+implementations. The first compares objectives under a common setup; the
+others test how far the findings extend beyond that setup. We make three main findings:
 \begin{itemize}
-  \item \textbf{Better than its start, rarely better than averaging} (Section~\ref{sec:graph}).
-  With the shared recipe, the average pretrained GCN beats its untrained start on all six graphs,
-  but scores below the propagated features on five and level with them on the sixth. Tuning each
-  method puts pretraining ahead only on PubMed, ten random splits of each graph put it ahead on
-  none, and no other test fixed in advance puts it ahead on more than two graphs. The official
-  code of GraphMAE and CCA-SSG does beat the propagated features, by at least a point on Cora and
-  PubMed with one probe on both sides, so this finding describes our shared and tuned recipes.
-  \item \textbf{The baselines are the fragile end} (Section~\ref{sec:probe}). Changing only how a
-  representation is measured moves the propagated features and the untrained network by 7.8 to
-  25.5 points, and the pretrained networks by less than half a point. For example, an untrained
-  network has never measured the averages its normalization layers rely on; recomputing them,
-  with every weight fixed, cuts the gain a common evaluation reports on Coauthor CS from 9.5 to
-  1.8 points. Published results show the same pattern: 18 of 30 beat the propagated features
-  under their own evaluation, which often scores those features far below a regularized probe,
-  and scoring both sides with one probe nearly halves the official code's margins.
-  \item \textbf{The winner depends on the architecture} (Section~\ref{sec:robust}). Rankings of
-  the eight methods agree across classifiers (median Kendall $\tau=0.93$) far more than across
-  architectures (0.57, as low as 0.21).
-  \item \textbf{What to report} (Section~\ref{sec:recommendations}): both baselines, how both
-  ends of each comparison were measured, and a chosen method kept apart from the average of a
-  grid.
+  \item \textbf{The choice of baseline changes the conclusion} (Section~\ref{sec:graph}).
+  Under the shared recipe, mean pretrained GCN accuracy improves over random initialization
+  on all six main graphs but falls below fixed propagation on five. Method-specific tuning
+  yields a mean advantage meeting our one-point criterion only on PubMed; selecting one tuned
+  method on validation also yields an advantage on Cora. Rescoring the shared-recipe models on
+  ten random splits per graph yields a negative mean difference on all seven graphs tested.
+  Official implementations of GraphMAE and CCA-SSG outperform propagation on Cora and PubMed,
+  so the shared-recipe finding does not extend to all pretraining recipes.
+  \item \textbf{Evaluation choices disproportionately affect baseline scores}
+  (Section~\ref{sec:probe}). In the comparisons highlighted in Figure~\ref{fig:measurement},
+  baseline scores change by 7.8 to 25.5 points, whereas the mean pretrained scores change by
+  less than half a point. Controlled interventions isolate feature standardization as the main
+  source of the propagation discrepancy and embedding scale as a major contributor to inflated
+  gains from the 100-step probe. In matched evaluations of official implementations,
+  changing the probe reduces the average advantage over propagation from 2.5 to 1.4 points.
+  \item \textbf{Objective rankings depend on the encoder architecture}
+  (Section~\ref{sec:robust}). Rankings are more consistent across the linear probes we test
+  (median Kendall $\tau_b=0.93$) than across architectures (0.57, as low as 0.21). This limits
+  the extent to which a ranking obtained with one backbone can guide method selection with
+  another.
 \end{itemize}
+Together, these findings motivate a reporting protocol that separates the two reference
+comparisons, documents their evaluation settings and distinguishes the mean of an experimental
+grid from the performance of a validation-selected method (Section~\ref{sec:recommendations}).

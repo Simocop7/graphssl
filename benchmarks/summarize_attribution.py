@@ -29,17 +29,30 @@ def table(name, columns, header, rows):
 def reference_tables():
     shared = pd.read_csv(ROOT / "analysis/e6/reference.csv")
     shared = shared[shared.probe == "valsel"].set_index("dataset")
+
+    def interval(ds, value, lo, hi):
+        r = shared.loc[ds]
+        return f"${r[value]:+.1f}$ [${r[lo]:+.1f}, {r[hi]:+.1f}$]"
+
+    def four(ds):
+        values = [
+            f"{shared.loc[ds, k]:.1f}" for k in ["raw", "A2X", "PCA", "untrained_gcn", "gcn_mean"]
+        ]
+        gaps = [
+            interval(ds, "gain", "gain_lo", "gain_hi"),
+            interval(ds, "D", "D_block_lo", "D_block_hi"),
+        ]
+        # Objective means strictly above P before rounding (not the one-point criterion).
+        above = f"{shared.loc[ds, 'gcn_above_A2X']}/{shared.loc[ds, 'gcn_objectives']}"
+        return [NAMES.get(ds, ds), *values, *gaps, above]
+
+    rows = [four(ds) for ds in DATASETS]
+    rows.append([r"\midrule WikiCS (test)", *four("WikiCS")[1:]])
     table(
         "tab_four_references.tex",
-        "lrrrr",
-        r"Dataset & Features $X$ & Fixed $P$ & Initial $U$ & Pretrained $T$",
-        [
-            [
-                NAMES.get(ds, ds),
-                *[f"{shared.loc[ds, k]:.1f}" for k in ["raw", "A2X", "untrained_gcn", "gcn_mean"]],
-            ]
-            for ds in DATASETS
-        ],
+        "lrrrrrrrr",
+        r"Dataset & $X$ & $P$ & $P_{256}$ & $U$ & $T$ & $G$ & $D$ & Above $P$",
+        rows,
     )
     selected = pd.read_csv(OUT / "selected_pipeline.csv")
     table(

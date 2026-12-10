@@ -196,7 +196,7 @@ download of a Planetoid dataset fails with `Got more than 8190 bytes when readin
 eight raw files of `https://github.com/kimiyoung/planetoid/raw/master/data/` with `curl -L`
 into `data/<Name>/<Name>/raw/`.
 
-The runs added on 2026-10-26 (scope and dates in `paper/PLAN.md`) go through
+The runs added on 2026-10-26 (scope in `../docs/study.md`) go through
 `paper_v2.sh`, into the same layout:
 
 ```bash
@@ -212,7 +212,12 @@ bash benchmarks/paper_v2.sh metrics   # representation_metrics.py
 | `node_datasets.py` | Every dataset of the study, loaded the same way by each script: Planetoid (public split), Amazon / Coauthor (random split 0, 10/10/80, in its place), ogbn-arxiv / ogbn-products (official split), arxiv-year (ogbn-arxiv with 5 publication-year classes, Lim et al. 2021; edge homophily 0.22 vs 0.65) |
 | `run_ogb.py` | run_benchmark.py's protocol and method configs in mini-batch (NeighborLoader, every node a seed node); `--epochs 0` saves the untrained encoders |
 | `representation_metrics.py` | Label-free metrics of saved models: linear CKA to the untrained encoder of the same seed, effective rank, feature scale, cosine of random pairs vs edges, uniformity; per-seed CKA matrices across methods and backbones |
-| `analyze_representations.py` | What training changes: the metrics per cell with seed intervals, their variance shares, CKA grouping (same backbone vs same method), raw features → untrained → trained per dataset, and the label-free prediction test fixed in advance in `paper/PLAN.md` (development: Cora, CiteSeer) |
+| `analyze_representations.py` | What training changes: the metrics per cell with seed intervals, their variance shares, CKA grouping (same backbone vs same method), raw features → untrained → trained per dataset, and the label-free prediction test fixed in advance in `paper/PREREG.md` (development: Cora, CiteSeer) |
+
+The later experiments (E6 to E14: propagated features, normalization statistics, label budgets,
+heterophilous graphs, joint tuning, published results, random splits, probe preprocessing) have
+their own scripts; `../docs/study.md` ("Reproduce") lists each one with its analysis, and
+`paper/PREREG.md` holds every decision rule as committed before its run.
 
 `compare_probes.py --raw-features` adds a row for the input features themselves, scored by
 the same probes: with the untrained encoder it separates what the graph adds from what
