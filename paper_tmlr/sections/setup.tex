@@ -2,81 +2,72 @@
 \label{sec:setup}
 
 \paragraph{Four representations.}
-Unless stated otherwise, every result in this paper is the test accuracy of a linear classifier
-on one of four representations of the nodes. The classifier never changes the representation; it
-learns only its own weights, from the labeled training nodes.
+We study transductive node classification: pretraining sees the features and edges of all nodes,
+including test nodes, but no labels. Unless stated otherwise, we report the test accuracy of a
+linear classifier fitted on one of four fixed representations:
 \begin{itemize}
-  \item \emph{Raw features} $X$: each node's input features, such as the words a paper contains.
-  \item \emph{Propagated features} $P=\hat A^2X$: each node's features combined with its
-  neighbors', twice, so that each node also sees its neighbors' neighbors. Here
-  $\hat A=\tilde D^{-1/2}(A+I)\tilde D^{-1/2}$ is the adjacency matrix $A$ with self-loops,
-  normalized by node degree ($\tilde D$ holds the row sums of $A+I$): each multiplication by
-  $\hat A$ replaces a node's features with a degree-weighted sum of its own and its neighbors'. We
-  call this averaging for short, although the weights need not sum to one. These are the features of
-  simplified graph convolution \citep{wu2019sgc}, and two steps match the two layers of our
-  networks. There is no network to train.
-  \item \emph{Untrained encoder} $U$: the output of a graph network with random weights. We call
-  the network the encoder.
-  \item \emph{Pretrained encoder} $T$: the output of the same encoder after self-supervised
-  training from those weights.
+  \item \emph{Raw features} $X$: the input features of each node.
+  \item \emph{Propagated features} $P=\hat A^2X$, where
+  $\hat A=\tilde D^{-1/2}(A+I)\tilde D^{-1/2}$ is the symmetrically normalized adjacency matrix
+  with self-loops and $\tilde D$ contains the row sums of $A+I$ on its diagonal. Each propagation
+  step combines a node's features with those of its neighbors. We call this averaging for short,
+  although the weights need not sum to one. Two steps match the depth of our encoders and require
+  no encoder training \citep{wu2019sgc}.
+  \item \emph{Untrained encoder} $U$: the representations produced by a randomly initialized
+  graph neural network.
+  \item \emph{Pretrained encoder} $T$: the representations produced by the same network after
+  self-supervised training from those weights.
 \end{itemize}
-The setting is transductive: pretraining sees the features and edges of every node, test nodes
-included, but no labels.
+The classifier is trained on labeled nodes in every case; it does not update the representations.
 
 \paragraph{Two comparisons.}
 Write $a(R)$ for the test accuracy, in percent, of representation $R$. The \emph{training gain}
-$G=a(T)-a(U)$ asks whether training improved the encoder. The \emph{difference from propagated
-features} $D=a(T)-a(P)$ asks whether the trained encoder beats a fixed use of the graph. Both are
-in percentage points, and they are linked by
+$G=a(T)-a(U)$ measures improvement over the untrained encoder. The \emph{difference from propagated
+features} $D=a(T)-a(P)$ measures the advantage over a fixed graph representation. Both are in
+percentage points, and
 \[
  G = D + \big[a(P)-a(U)\big].
 \]
-On Cora, $6.85=-1.90+8.75$: a wide gap between the two baselines leaves room for a large gain and
-a negative difference at once. We call pretraining \emph{ahead} of a baseline when the difference
-is at least one point and its 95\% interval lies above zero. Every rule we fixed in advance uses
-this margin. Falling short of it does not show that two scores are equal.
+A large difference between the baselines allows a positive training gain and a negative $D$ to
+coexist. Throughout the paper, we use \emph{ahead} for a difference of at least one point with a
+95\% interval above zero, the criterion used in our decision rules. Failure to meet this criterion is not evidence that two scores are equal.
 
 \paragraph{Classifiers.}
-A linear classifier fitted on a frozen representation is called a \emph{probe}. \emph{Our
-probe} is multinomial logistic regression on standardized coordinates: each coordinate is
-centered and scaled with statistics of the training nodes. An L2 penalty keeps its weights
-small, and its strength is chosen on a separate set of labeled validation nodes. Much of the
-literature uses other probes, and two of them matter here. \emph{Liblinear}, as used by GRACE
-and BGRL, scales each node's vector to unit length and fits one-vs-rest logistic regression
-\citep{fan2008liblinear}. It handles sparse word features much better than our probe
-(Section~\ref{sec:probe}). For every comparison with propagated features we therefore fit both
-probes to each representation separately and keep the one with the higher validation accuracy:
-the \emph{best-on-validation probe}. The two sides of a comparison may thus end up with different
-classifiers; what they share is the rule that picks them. The \emph{100-step probe}, from DGI's
-code, fits logistic regression with 100 Adam steps and no penalty; it appears in
-Section~\ref{sec:probe}.
+We call a linear classifier fitted on a frozen representation a \emph{probe}. Our default probe
+is multinomial logistic regression with coordinate-wise standardization using training-node
+statistics and an L2 penalty selected on validation. A second protocol, based on GRACE and BGRL,
+normalizes each node's vector to unit L2 norm and fits regularized one-vs-rest logistic regression
+with LIBLINEAR \citep{fan2008liblinear}. We refer to this protocol as \emph{liblinear}.
+For the main comparisons with propagated features, we select the probe separately for each
+representation by validation accuracy (the \emph{best-on-validation probe}). This gives both
+representations the same selection rule, not necessarily the same classifier. The
+\emph{100-step probe}, adapted from DGI, fits logistic regression with 100 Adam steps and no
+penalty. Full details and exceptions are in Appendix~\ref{app:protocol}.
 
 \paragraph{The grid.}
-Eight objectives span the main families of graph self-supervised learning. DGI and GraphCL, a
-node-level contrastive method in the style of GRACE, tell real or matching views apart from
-others \citep{velickovic2019dgi,you2020graphcl,zhu2020grace}. BGRL, AFGRL and GraphDINO train a
-student network to match a slowly updated teacher
-\citep{thakoor2022bgrl,lee2022afgrl,caron2021dino}. VICReg and Barlow Twins make the coordinates
-of two views agree and decorrelate \citep{bardes2022vicreg,zbontar2021barlow}. GraphMAE
-reconstructs masked node features \citep{hou2022graphmae}. Each objective trains three encoder
-architectures, which we call backbones: a GCN \citep{kipf2017gcn}, a graph isomorphism network
-(GIN; \citealp{xu2019gin}) and a graph Transformer \citep{shi2021unimp}. All have two layers of
-width 256 and batch normalization. One shared recipe trains every pair: 300 full-batch AdamW
-steps at learning rate $5\cdot10^{-4}$ \citep{loshchilov2019adamw}, with the augmentations each
-method needs (Table~\ref{tab:protocol}). The shared recipe is a control, not each method's best
-setting: methods differ only in what their objective requires (its loss, augmentations,
-projection heads, teacher or decoder), and Section~\ref{sec:stress} tunes each one. Cora, CiteSeer
-and PubMed use their public splits, with 20 training labels per class and 500 validation nodes
-\citep{yang2016planetoid}. Amazon Computers, Amazon Photo and Coauthor CS use one fixed 10/10/80
-train/validation/test split \citep{shchur2018pitfalls}; Table~\ref{tab:datasets} lists every
-graph. Every configuration has ten training seeds (ogbn-arxiv, trained in mini-batches: three). A
-seed fixes the random initial weights, among other choices. Averages weigh the eight objectives
-equally; 95\% intervals come from resampling seeds (Appendix~\ref{app:uncertainty}).
+The eight objectives cover several families of self-supervised learning. DGI and GraphCL (our
+node-level adaptation using the GRACE loss) are contrastive methods
+\citep{velickovic2019dgi,you2020graphcl,zhu2020grace}. BGRL, AFGRL and GraphDINO use a slowly
+updated target network \citep{thakoor2022bgrl,lee2022afgrl,caron2021dino}; VICReg and Barlow Twins
+reduce redundancy between representation coordinates \citep{bardes2022vicreg,zbontar2021barlow};
+GraphMAE reconstructs masked node features \citep{hou2022graphmae}. We use three backbones: GCN
+\citep{kipf2017gcn}, a graph isomorphism network (GIN; \citealp{xu2019gin}) and a graph Transformer \citep{shi2021unimp}.
+All have two layers of width 256 and batch normalization. A shared recipe of 300 full-batch AdamW
+steps at learning rate $5\cdot10^{-4}$ \citep{loshchilov2019adamw} controls the training setup,
+while retaining the components each objective requires (Table~\ref{tab:protocol}). It is not
+intended to maximize each method's performance; Section~\ref{sec:stress} examines tuning.
 
-\paragraph{Rules fixed in advance.}
-Every follow-up test in this paper was designed after the main results were known. To keep the
-tests from bending to the data, we wrote down each one's decision rule, which outcome would change
-which statement of the paper, and committed it to version control before the run, together with
-what we had already seen (Appendix~\ref{app:prereg}). These are records in our own repository, not
-a registration with an outside registry. We report every outcome as the rule prescribes, including
-where it goes against our reading, and label the few analyses decided after seeing results.
+Cora, CiteSeer and PubMed use their public splits, with 20 training labels per class and 500
+validation nodes \citep{yang2016planetoid}. Amazon Computers, Amazon Photo and Coauthor CS
+\citep{shchur2018pitfalls} use one fixed random 10/10/80 train/validation/test split. Table~\ref{tab:datasets}
+provides dataset details. The main grid uses ten matched training seeds per objective. We weight
+the eight objectives equally and bootstrap matched seed indices to obtain pointwise 95\% intervals
+(Appendix~\ref{app:uncertainty}). The larger ogbn-arxiv experiment uses mini-batch training and
+three seeds.
+
+\paragraph{Follow-up experiments.}
+The follow-up experiments were designed after the main results were known. Before each run, we
+recorded its decision rule and the results already available to us in our version-controlled
+repository. These are internal records, not an external preregistration. We distinguish these
+planned tests from analyses chosen after inspecting the corresponding results
+(Appendix~\ref{app:prereg}).

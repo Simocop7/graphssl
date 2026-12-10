@@ -1,15 +1,16 @@
-Self-supervised pretraining is meant to give graph neural networks better node representations.
-Better than what, and measured how? We pretrain three architectures with eight methods on six node-classification
-graphs and test the frozen representations with a linear classifier. With one shared training
-recipe, the average pretrained graph convolutional network beats its own random initialization
-on every graph. Yet on five of the six graphs it trails a baseline with nothing to train: each node's
-features averaged with its neighbors' twice. Tuning each method overturns this only on PubMed, and
-the result holds on random splits. Published recipes can do better: the official code of GraphMAE
-and CCA-SSG beats the averaged features on Cora and PubMed, so our result describes this study's
-shared and tuned recipes. Both comparisons depend on how the baselines are measured: changing only
-the classifier, or the networks' normalization statistics, moves a baseline by up to 25.5 points
-and the pretrained networks by less than half a point. On Coauthor CS, a common evaluation reports
-a 9.5-point gain, most of it due to the untrained network's initial statistics: recomputed from
-the graph, the gain is 1.8. Which method wins depends on the architecture more than on the
-classifier. A pretraining gain should name its baseline and say how both of its ends were
-measured.
+What does graph self-supervised pretraining add beyond what the encoder and the graph already
+provide? We study this question in transductive node classification, comparing eight self-supervised
+methods across three encoder architectures and six benchmark graphs. Under a shared training
+recipe, the average pretrained graph convolutional network improves on its random initialization
+on all six graphs, yet falls below simple feature propagation on five. Tuning narrows this gap,
+and several official implementations outperform propagated features, so the shortfall describes
+this study's shared and tuned recipes. The comparison, however,
+depends on how the representations are evaluated. Changing the linear probe raises the accuracy
+of propagated features on CiteSeer by 25.5 percentage points while barely affecting the pretrained
+models. On Coauthor CS, most of the 9.5-point gain measured by a fixed-budget probe comes from the
+untrained encoder's initial normalization statistics: recomputing them, without updating any
+weight, reduces it to 1.8 points. Using a common probe
+selection rule also reduces the average advantage of the official implementations we retrain,
+although several retain a clear lead. Finally, rankings of self-supervised methods are more
+stable across linear probes than across encoder architectures. These findings show why a
+pretraining gain must be understood in relation to its baseline and evaluation protocol.

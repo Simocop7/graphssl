@@ -1,15 +1,14 @@
 \section{Which method wins? It depends on the architecture}
 \label{sec:robust}
 
-Section~\ref{sec:probe} changed how much training appears to help. Within one backbone, though,
-all objectives share one untrained encoder, so moving that baseline shifts every gain by the same
-amount and leaves their order intact. Which method is best needs its own test: does a choice
-made with one classifier, or one encoder, hold with another?
+The evaluation can change how much pretraining appears to help. Does it also change which method
+we would choose? Within a fixed backbone in the shared grid, the objectives share an untrained
+reference, so changing that reference alone leaves their ranking unchanged. Changing the probe or
+the backbone need not do so.
 
-Figure~\ref{fig:rank-transfer} (left) shows the question on Cora. With a GCN, BGRL beats AFGRL;
-with a GIN the order reverses. GraphCL stays near the top with both. To compare whole rankings
-we use Kendall's $\tau_b$, which counts how many pairs of methods keep their order: 1 means the
-same order, 0 no relation, and $-1$ the reverse order.
+On Cora, BGRL beats AFGRL with a GCN, but the order reverses with a GIN
+(Figure~\ref{fig:rank-transfer}, left). We measure agreement between entire rankings using
+Kendall's $\tau_b$, where 1 denotes identical orderings and $-1$ reversed orderings.
 
 \begin{figure}[htb]
   \centering
@@ -22,27 +21,21 @@ same order, 0 no relation, and $-1$ the reverse order.
   \label{fig:rank-transfer}
 \end{figure}
 
-\paragraph{Across classifiers, rankings hold.}
-Changing the probe leaves the ranking of the eight methods nearly intact. The 100-step probe, a
-5{,}000-step probe and liblinear, each compared with ours, give a median $\tau_b$ of 0.93 over 54
-comparisons on the six graphs. A $k$-nearest-neighbor classifier, which predicts from the labels
-of the most similar training nodes, agrees less (median 0.79). Recomputing the normalization
-statistics, which lowers the GIN gain on Cora by 8.5 points, leaves the median ranking unchanged
-($\tau_b=1.00$).
+\paragraph{Changing the probe.}
+Across the three alternative linear probes, the median agreement with our default probe is
+$\tau_b=0.93$ over 54 comparisons. Cosine $k$-nearest neighbors agrees less closely (0.79).
+Recomputing normalization statistics leaves the median rank agreement at 1, even though it can
+substantially change the measured gain.
 
-\paragraph{Across architectures, they do not.}
-Keeping our probe and changing the backbone gives a median $\tau_b$ of 0.57, from 0.21 to 0.93
-over 18 comparisons. On Amazon Photo the GCN and Transformer rankings differ substantially,
-although the eight GCN means lie within one accuracy point. Seed noise explains little of it. We
-split the ten seeds into two halves of five: in 15 of 18 comparisons, even the 95th percentile of
-the agreement between backbones stays below the lowest agreement within a backbone
-(Appendix~\ref{app:tables}). On ogbn-arxiv the GIN and Transformer orders are nearly reversed
-($\tau_b=-0.79$).
+\paragraph{Changing the backbone.}
+With the probe fixed, the median rank agreement across backbones is 0.57, and falls as low as 0.21
+on the six main graphs. Variation across training seeds accounts for little of this difference:
+in 15 of 18 comparisons, the 95th percentile of agreement across backbones remains below the lowest
+agreement within a backbone in a seed-split analysis (Appendix~\ref{app:tables}). On ogbn-arxiv,
+with only three seeds, the GIN and Transformer rankings are nearly reversed ($\tau_b=-0.79$).
 
-\paragraph{Across recipes, partly.}
-Choosing the optimizer and learning rate for each method on validation reorders the methods too.
-On Cora and CiteSeer, agreement with the shared recipe ranges from 0.43 to 0.86, and GraphMAE on
-the Cora Transformer moves from seventh to second (Appendix~\ref{app:e3e5}). One method is
-consistently strong: GraphCL is first in 13 of the 18 dataset--backbone groups and in the top
-three in 17, although its lead is within seed noise in all four of its first places with a GCN
-(Appendix~\ref{app:tables}). A ranking measured with one encoder is evidence about that encoder.
+Changing training hyperparameters can also reorder objectives
+(Appendix~\ref{app:e3e5}). Some methods are more consistent than others: GraphCL ranks among the
+three best in 17 of the 18 main dataset--backbone groups, although its first-place margins with a
+GCN are within seed variation (Appendix~\ref{app:tables}). A ranking obtained with one encoder
+provides evidence about that encoder, not an architecture-independent ordering of objectives.

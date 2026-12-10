@@ -38,44 +38,44 @@
 \maketitle
 
 \begin{abstract}
-Self-supervised pretraining is meant to give graph neural networks better node representations.
-Better than what, and measured how? We pretrain three architectures with eight methods on six node-classification
-graphs and test the frozen representations with a linear classifier. With one shared training
-recipe, the average pretrained graph convolutional network beats its own random initialization
-on every graph. Yet on five of the six graphs it trails a baseline with nothing to train: each node's
-features averaged with its neighbors' twice. Tuning each method overturns this only on PubMed, and
-the result holds on random splits. Published recipes can do better: the official code of GraphMAE
-and CCA-SSG beats the averaged features on Cora and PubMed, so our result describes this study's
-shared and tuned recipes. Both comparisons depend on how the baselines are measured: changing only
-the classifier, or the networks' normalization statistics, moves a baseline by up to 25.5 points
-and the pretrained networks by less than half a point. On Coauthor CS, a common evaluation reports
-a 9.5-point gain, most of it due to the untrained network's initial statistics: recomputed from
-the graph, the gain is 1.8. Which method wins depends on the architecture more than on the
-classifier. A pretraining gain should name its baseline and say how both of its ends were
-measured.
+What does graph self-supervised pretraining add beyond what the encoder and the graph already
+provide? We study this question in transductive node classification, comparing eight self-supervised
+methods across three encoder architectures and six benchmark graphs. Under a shared training
+recipe, the average pretrained graph convolutional network improves on its random initialization
+on all six graphs, yet falls below simple feature propagation on five. Tuning narrows this gap,
+and several official implementations outperform propagated features, so the shortfall describes
+this study's shared and tuned recipes. The comparison, however,
+depends on how the representations are evaluated. Changing the linear probe raises the accuracy
+of propagated features on CiteSeer by 25.5 percentage points while barely affecting the pretrained
+models. On Coauthor CS, most of the 9.5-point gain measured by a fixed-budget probe comes from the
+untrained encoder's initial normalization statistics: recomputing them, without updating any
+weight, reduces it to 1.8 points. Using a common probe
+selection rule also reduces the average advantage of the official implementations we retrain,
+although several retain a clear lead. Finally, rankings of self-supervised methods are more
+stable across linear probes than across encoder architectures. These findings show why a
+pretraining gain must be understood in relation to its baseline and evaluation protocol.
 
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-Self-supervised pretraining trains a graph neural network without labels, on a task the graph
-poses itself: for example, recognizing two randomly perturbed copies of the same node as the
-same node. The trained network is then frozen. It turns every node into a vector, and a linear
-classifier learns to predict labels from these vectors using a few labeled nodes. If pretraining
-works, these vectors should serve the classifier better than what one gets without it.
+Self-supervised pretraining aims to learn useful node representations without labels. A graph
+neural network is trained on a task defined by the graph itself, such as matching two perturbed
+views of the same node. The encoder is then frozen, and a linear classifier uses its representations
+to predict node labels. If pretraining works, those representations should be more useful than
+what we can obtain without it.
 
-Better than what? Figure~\ref{fig:cora} places four answers on one accuracy line for the Cora
-citation graph. A graph convolutional network (GCN) with random weights scores 73.2\%.
-Pretraining the same network raises this to 80.1\%, on average over eight self-supervised
-methods: a gain of 6.85 points. But averaging each paper's word features with those of its
-citation neighbors, twice, scores 82.0\%, and there is nothing to train. We call these the
-propagated features. The pretrained network is better than random and worse than averaging.
+Better than what? Figure~\ref{fig:cora} gives four answers on the Cora citation graph. A graph
+convolutional network (GCN) with random weights scores 73.2\%. Pretraining the same network raises
+this to 80.1\%, on average over eight self-supervised methods. Yet combining each paper's features
+with those of its citation neighbors twice gives 82.0\%, without training an encoder. We call
+these the propagated features. The average pretrained GCN is better than random and worse than averaging.
 
-These positions are themselves measurements, and the baselines are the ones that move. Score the
-propagated features with a classifier that standardizes each coordinate, as ours does by default,
-and they drop to 71.5\%: pretraining now looks 8.5 points ahead, while the pretrained network
-itself moves by 0.1 points (Section~\ref{sec:probe}).
+Now change only the linear probe. Standardizing the propagated features using the labeled training
+nodes lowers their accuracy to 71.5\%, while the pretrained mean changes by just 0.1 percentage
+points. The same pretrained representations now appear to outperform the fixed baseline. What
+looked like a difference in representation quality depends on how we measure it.
 
 \begin{figure}[htb]
   \centering
@@ -89,134 +89,119 @@ itself moves by 0.1 points (Section~\ref{sec:probe}).
   \label{fig:cora}
 \end{figure}
 
-The two baselines answer different questions. The untrained network asks whether training
-improved the network. The propagated features ask whether training a network was worth it at all,
-compared with a fixed use of the same graph that needs no training. A real improvement can lose
-the second comparison. Neither baseline is new: averaging with neighbors is simplified graph
-convolution \citep{wu2019sgc}, and DGI and BGRL report untrained networks
+The two baselines answer different questions. The untrained encoder asks whether pretraining
+improved the network. The propagated features ask whether the trained network offers an advantage
+over a fixed use of the same graph. A real improvement can lose the second comparison.
+
+Neither baseline is new: feature propagation underlies simplified graph convolution
+\citep{wu2019sgc}, and DGI and BGRL report untrained encoders
 \citep{velickovic2019dgi,thakoor2022bgrl}. Recent benchmarks compare graph self-supervised methods
-with each other \citep{ma2024gcleval} or with tuned supervised networks
-\citep{eremeev2026benchmarking}. What is new here is measuring both baselines on the same models,
-and showing, with every network weight fixed, that the evaluation moves the baselines far more than
-the pretrained models. A measured gain mixes what pretraining learned with what the architecture,
-the graph and the evaluation already provide; the untrained network, the propagated features and
-these fixed-weight changes separate the three. We study eight methods, three network
-architectures and six standard node-classification graphs, first with one shared training recipe,
-then with each method tuned, and finally against the official code of published methods. We make
-three findings:
+with one another \citep{ma2024gcleval} or with tuned supervised networks
+\citep{eremeev2026benchmarking}. Our focus is different: we examine both label-free baselines
+alongside the same pretrained models and ask how the evaluation affects each side of the
+comparison. By changing the evaluation while keeping encoder weights fixed, we distinguish
+changes in measured performance from those that require learning new weights.
+
+Our study covers eight methods, three encoder architectures and six benchmark graphs, with
+additional experiments on heterophilous graphs and ogbn-arxiv. Three findings emerge:
 \begin{itemize}
-  \item \textbf{Better than random, rarely better than averaging} (Section~\ref{sec:graph}).
-  With the shared recipe, the average pretrained GCN beats its random initialization on all six
-  graphs,
-  but scores below the propagated features on five and is not clearly different from them on the
-  sixth. Tuning each method puts pretraining ahead only on PubMed, and on ten random splits of each
-  graph it is ahead nowhere. The official code of GraphMAE and CCA-SSG does beat the propagated
-  features, by at least a point on Cora and PubMed, so this finding describes our shared and tuned
-  recipes.
-  \item \textbf{The evaluation moves the baselines far more than the pretrained models}
-  (Section~\ref{sec:probe}). Changing only how a representation is scored moves the propagated
-  features and the untrained network by 7.8 to 25.5 points, and the pretrained networks by less
-  than half a point. The propagated features suffer from a classifier that standardizes each
-  coordinate with the statistics of a few labeled nodes. The untrained network has never measured
-  the averages its normalization layers rely on; recomputing them, with every weight fixed, cuts
-  the gain a common evaluation reports on Coauthor CS from 9.5 to 1.8 points. In published
-  comparisons too, scoring both sides by one rule nearly halves the official code's margins.
-  \item \textbf{The winner depends on the architecture} (Section~\ref{sec:robust}). Rankings of
-  the eight methods agree across classifiers (median Kendall $\tau=0.93$) far more than across
-  architectures (0.57, as low as 0.21).
+  \item \textbf{Improving an encoder is not the same as beating a fixed baseline}
+  (Section~\ref{sec:graph}). Under a shared training recipe, the average pretrained GCN improves
+  on its initialization on all six graphs but falls below propagated features on five. Tuning
+  and official implementations reveal conditions under which pretraining does offer an advantage,
+  so this shortfall describes our shared and tuned recipes, not every published one.
+  \item \textbf{The evaluation can change the apparent value of pretraining}
+  (Section~\ref{sec:probe}). Changes to probe preprocessing and normalization statistics affect
+  baselines much more than pretrained models in several settings. On CiteSeer, probe preprocessing reverses the
+  comparison with propagated features; on Coauthor CS, recalibrating normalization statistics
+  removes most of the gain measured by a short linear probe. The evaluation also matters for official implementations.
+  \item \textbf{The best method depends on the encoder}
+  (Section~\ref{sec:robust}). Rankings are more stable across linear probes than across
+  architectures, even after accounting for variation across training seeds.
 \end{itemize}
-Section~\ref{sec:recommendations} turns these findings into four reporting practices.
+Together, these findings motivate four reporting practices (Section~\ref{sec:recommendations}).
 
 \section{What we compare}
 \label{sec:setup}
 
 \paragraph{Four representations.}
-Unless stated otherwise, every result in this paper is the test accuracy of a linear classifier
-on one of four representations of the nodes. The classifier never changes the representation; it
-learns only its own weights, from the labeled training nodes.
+We study transductive node classification: pretraining sees the features and edges of all nodes,
+including test nodes, but no labels. Unless stated otherwise, we report the test accuracy of a
+linear classifier fitted on one of four fixed representations:
 \begin{itemize}
-  \item \emph{Raw features} $X$: each node's input features, such as the words a paper contains.
-  \item \emph{Propagated features} $P=\hat A^2X$: each node's features combined with its
-  neighbors', twice, so that each node also sees its neighbors' neighbors. Here
-  $\hat A=\tilde D^{-1/2}(A+I)\tilde D^{-1/2}$ is the adjacency matrix $A$ with self-loops,
-  normalized by node degree ($\tilde D$ holds the row sums of $A+I$): each multiplication by
-  $\hat A$ replaces a node's features with a degree-weighted sum of its own and its neighbors'. We
-  call this averaging for short, although the weights need not sum to one. These are the features of
-  simplified graph convolution \citep{wu2019sgc}, and two steps match the two layers of our
-  networks. There is no network to train.
-  \item \emph{Untrained encoder} $U$: the output of a graph network with random weights. We call
-  the network the encoder.
-  \item \emph{Pretrained encoder} $T$: the output of the same encoder after self-supervised
-  training from those weights.
+  \item \emph{Raw features} $X$: the input features of each node.
+  \item \emph{Propagated features} $P=\hat A^2X$, where
+  $\hat A=\tilde D^{-1/2}(A+I)\tilde D^{-1/2}$ is the symmetrically normalized adjacency matrix
+  with self-loops and $\tilde D$ contains the row sums of $A+I$ on its diagonal. Each propagation
+  step combines a node's features with those of its neighbors. We call this averaging for short,
+  although the weights need not sum to one. Two steps match the depth of our encoders and require
+  no encoder training \citep{wu2019sgc}.
+  \item \emph{Untrained encoder} $U$: the representations produced by a randomly initialized
+  graph neural network.
+  \item \emph{Pretrained encoder} $T$: the representations produced by the same network after
+  self-supervised training from those weights.
 \end{itemize}
-The setting is transductive: pretraining sees the features and edges of every node, test nodes
-included, but no labels.
+The classifier is trained on labeled nodes in every case; it does not update the representations.
 
 \paragraph{Two comparisons.}
 Write $a(R)$ for the test accuracy, in percent, of representation $R$. The \emph{training gain}
-$G=a(T)-a(U)$ asks whether training improved the encoder. The \emph{difference from propagated
-features} $D=a(T)-a(P)$ asks whether the trained encoder beats a fixed use of the graph. Both are
-in percentage points, and they are linked by
+$G=a(T)-a(U)$ measures improvement over the untrained encoder. The \emph{difference from propagated
+features} $D=a(T)-a(P)$ measures the advantage over a fixed graph representation. Both are in
+percentage points, and
 \[
  G = D + \big[a(P)-a(U)\big].
 \]
-On Cora, $6.85=-1.90+8.75$: a wide gap between the two baselines leaves room for a large gain and
-a negative difference at once. We call pretraining \emph{ahead} of a baseline when the difference
-is at least one point and its 95\% interval lies above zero. Every rule we fixed in advance uses
-this margin. Falling short of it does not show that two scores are equal.
+A large difference between the baselines allows a positive training gain and a negative $D$ to
+coexist. Throughout the paper, we use \emph{ahead} for a difference of at least one point with a
+95\% interval above zero, the criterion used in our decision rules. Failure to meet this criterion is not evidence that two scores are equal.
 
 \paragraph{Classifiers.}
-A linear classifier fitted on a frozen representation is called a \emph{probe}. \emph{Our
-probe} is multinomial logistic regression on standardized coordinates: each coordinate is
-centered and scaled with statistics of the training nodes. An L2 penalty keeps its weights
-small, and its strength is chosen on a separate set of labeled validation nodes. Much of the
-literature uses other probes, and two of them matter here. \emph{Liblinear}, as used by GRACE
-and BGRL, scales each node's vector to unit length and fits one-vs-rest logistic regression
-\citep{fan2008liblinear}. It handles sparse word features much better than our probe
-(Section~\ref{sec:probe}). For every comparison with propagated features we therefore fit both
-probes to each representation separately and keep the one with the higher validation accuracy:
-the \emph{best-on-validation probe}. The two sides of a comparison may thus end up with different
-classifiers; what they share is the rule that picks them. The \emph{100-step probe}, from DGI's
-code, fits logistic regression with 100 Adam steps and no penalty; it appears in
-Section~\ref{sec:probe}.
+We call a linear classifier fitted on a frozen representation a \emph{probe}. Our default probe
+is multinomial logistic regression with coordinate-wise standardization using training-node
+statistics and an L2 penalty selected on validation. A second protocol, based on GRACE and BGRL,
+normalizes each node's vector to unit L2 norm and fits regularized one-vs-rest logistic regression
+with LIBLINEAR \citep{fan2008liblinear}. We refer to this protocol as \emph{liblinear}.
+For the main comparisons with propagated features, we select the probe separately for each
+representation by validation accuracy (the \emph{best-on-validation probe}). This gives both
+representations the same selection rule, not necessarily the same classifier. The
+\emph{100-step probe}, adapted from DGI, fits logistic regression with 100 Adam steps and no
+penalty. Full details and exceptions are in Appendix~\ref{app:protocol}.
 
 \paragraph{The grid.}
-Eight objectives span the main families of graph self-supervised learning. DGI and GraphCL, a
-node-level contrastive method in the style of GRACE, tell real or matching views apart from
-others \citep{velickovic2019dgi,you2020graphcl,zhu2020grace}. BGRL, AFGRL and GraphDINO train a
-student network to match a slowly updated teacher
-\citep{thakoor2022bgrl,lee2022afgrl,caron2021dino}. VICReg and Barlow Twins make the coordinates
-of two views agree and decorrelate \citep{bardes2022vicreg,zbontar2021barlow}. GraphMAE
-reconstructs masked node features \citep{hou2022graphmae}. Each objective trains three encoder
-architectures, which we call backbones: a GCN \citep{kipf2017gcn}, a graph isomorphism network
-(GIN; \citealp{xu2019gin}) and a graph Transformer \citep{shi2021unimp}. All have two layers of
-width 256 and batch normalization. One shared recipe trains every pair: 300 full-batch AdamW
-steps at learning rate $5\cdot10^{-4}$ \citep{loshchilov2019adamw}, with the augmentations each
-method needs (Table~\ref{tab:protocol}). The shared recipe is a control, not each method's best
-setting: methods differ only in what their objective requires (its loss, augmentations,
-projection heads, teacher or decoder), and Section~\ref{sec:stress} tunes each one. Cora, CiteSeer
-and PubMed use their public splits, with 20 training labels per class and 500 validation nodes
-\citep{yang2016planetoid}. Amazon Computers, Amazon Photo and Coauthor CS use one fixed 10/10/80
-train/validation/test split \citep{shchur2018pitfalls}; Table~\ref{tab:datasets} lists every
-graph. Every configuration has ten training seeds (ogbn-arxiv, trained in mini-batches: three). A
-seed fixes the random initial weights, among other choices. Averages weigh the eight objectives
-equally; 95\% intervals come from resampling seeds (Appendix~\ref{app:uncertainty}).
+The eight objectives cover several families of self-supervised learning. DGI and GraphCL (our
+node-level adaptation using the GRACE loss) are contrastive methods
+\citep{velickovic2019dgi,you2020graphcl,zhu2020grace}. BGRL, AFGRL and GraphDINO use a slowly
+updated target network \citep{thakoor2022bgrl,lee2022afgrl,caron2021dino}; VICReg and Barlow Twins
+reduce redundancy between representation coordinates \citep{bardes2022vicreg,zbontar2021barlow};
+GraphMAE reconstructs masked node features \citep{hou2022graphmae}. We use three backbones: GCN
+\citep{kipf2017gcn}, a graph isomorphism network (GIN; \citealp{xu2019gin}) and a graph Transformer \citep{shi2021unimp}.
+All have two layers of width 256 and batch normalization. A shared recipe of 300 full-batch AdamW
+steps at learning rate $5\cdot10^{-4}$ \citep{loshchilov2019adamw} controls the training setup,
+while retaining the components each objective requires (Table~\ref{tab:protocol}). It is not
+intended to maximize each method's performance; Section~\ref{sec:stress} examines tuning.
 
-\paragraph{Rules fixed in advance.}
-Every follow-up test in this paper was designed after the main results were known. To keep the
-tests from bending to the data, we wrote down each one's decision rule, which outcome would change
-which statement of the paper, and committed it to version control before the run, together with
-what we had already seen (Appendix~\ref{app:prereg}). These are records in our own repository, not
-a registration with an outside registry. We report every outcome as the rule prescribes, including
-where it goes against our reading, and label the few analyses decided after seeing results.
+Cora, CiteSeer and PubMed use their public splits, with 20 training labels per class and 500
+validation nodes \citep{yang2016planetoid}. Amazon Computers, Amazon Photo and Coauthor CS
+\citep{shchur2018pitfalls} use one fixed random 10/10/80 train/validation/test split. Table~\ref{tab:datasets}
+provides dataset details. The main grid uses ten matched training seeds per objective. We weight
+the eight objectives equally and bootstrap matched seed indices to obtain pointwise 95\% intervals
+(Appendix~\ref{app:uncertainty}). The larger ogbn-arxiv experiment uses mini-batch training and
+three seeds.
+
+\paragraph{Follow-up experiments.}
+The follow-up experiments were designed after the main results were known. Before each run, we
+recorded its decision rule and the results already available to us in our version-controlled
+repository. These are internal records, not an external preregistration. We distinguish these
+planned tests from analyses chosen after inspecting the corresponding results
+(Appendix~\ref{app:prereg}).
 
 \section{Better than what? Better than random, rarely better than averaging}
 \label{sec:graph}
 
-Figure~\ref{fig:scoreboard} summarizes the comparisons of this paper. Each column is a graph, and
-each row compares pretrained GCNs with a baseline. Each cell gives the difference in accuracy
-points; Table~\ref{tab:four-references} gives the absolute scores behind the first two rows. We
-read the figure from the top.
+Figure~\ref{fig:scoreboard} shows how the average pretrained GCN compares with its untrained
+counterpart and with propagated features, and how these comparisons change under alternative
+settings. Table~\ref{tab:four-references} reports the corresponding absolute accuracies for the
+shared recipe.
 
 \begin{figure}[htb]
   \centering
@@ -226,8 +211,8 @@ read the figure from the top.
   tuned recipes, as the mean of the eight tuned objectives and as one objective chosen on
   validation, a choice decided after the search (Section~\ref{sec:stress}). Bottom: the
   shared-recipe models with one training label per class and on random splits. Every row uses the
-  best-on-validation probe; with one label per class it may also standardize with every node's
-  statistics (Appendix~\ref{app:e9}). WikiCS was added after the six graphs, as a test, and was not
+  best-on-validation probe; the label-budget experiment also allows standardization with every
+  node's statistics (Appendix~\ref{app:e9}). WikiCS was added after the six graphs, as a test, and was not
   tuned. Intervals: Table~\ref{tab:four-references} and Appendix~\ref{app:followups}. The official
   code of published methods, run with its own inputs: Figure~\ref{fig:published}.}
   \label{fig:scoreboard}
@@ -235,12 +220,11 @@ read the figure from the top.
 
 \subsection{Under the shared recipe}
 
-The first row compares the average pretrained GCN with the same encoder untrained. It scores
-higher on every graph, by 0.3 (Amazon Photo) to 7.6 points (CiteSeer), with intervals above zero
-everywhere, and is ahead on all but Amazon Photo. The
-second row compares the same models with propagated features. They are behind on five of the six
-graphs, with intervals below zero. On PubMed the difference is small and its interval includes
-zero ($-0.2$ points, interval $-0.5$ to $+0.2$).
+On all six main graphs, the average pretrained GCN scores higher than the untrained encoder,
+with intervals above zero. All but Amazon Photo meet the one-point criterion; the additional
+WikiCS graph shows a smaller positive gain. The comparison with propagated features tells a
+different story: the pretrained mean falls below them on five of the six main graphs, with
+intervals below zero. On PubMed the interval includes zero.
 
 \begin{table}[htb]
   \centering\small
@@ -254,7 +238,7 @@ zero ($-0.2$ points, interval $-0.5$ to $+0.2$).
   \setlength{\tabcolsep}{3pt}
   \begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
- & \multicolumn{5}{c}{Test accuracy (\%)} & \multicolumn{2}{c}{Pretrained minus baseline (points)} & Objectives \\ \cmidrule(lr){2-6}\cmidrule(lr){7-8} Dataset & $X$ & $P$ & $P_{256}$ & $U$ & $T$ & $G=T-U$ & $D=T-P$ & above $P$ \\
+ & \multicolumn{5}{c}{Test accuracy (\%)} & \multicolumn{2}{c}{Pretrained minus baseline (points)} & Objectives \\ \cmidrule(lr){2-6}\cmidrule(lr){7-8} Dataset & $X$ & $P$ & $P_{256}$ & $U$ & $T$ & $G$ & $D$ & above $P$ \\
 \midrule
 Cora & 60.2 & 82.0 & 81.5 & 73.2 & 80.1 & $+6.85$ [$+6.39, +7.28$] & $-1.90$ [$-2.16, -1.63$] & 1/8 \\
 CiteSeer & 62.4 & 72.3 & 72.2 & 59.1 & 66.8 & $+7.61$ [$+6.83, +8.44$] & $-5.55$ [$-5.94, -5.15$] & 0/8 \\
@@ -268,85 +252,86 @@ Coauthor CS & 92.1 & 93.1 & 93.1 & 91.1 & 92.4 & $+1.31$ [$+1.16, +1.46$] & $-0.
 
 \end{table}
 
-The two rows disagree because the two baselines are far apart. On Cora the propagated features
-start 8.75 points above the untrained GCN, and training closes 6.85 of them. On the Amazon and
-Coauthor graphs both baselines already score 87 to 93\%, and training adds at most 1.3 points.
+The difference between these comparisons is largest when the two baselines are far apart. On
+Cora, pretraining closes much of the gap between the untrained encoder and propagated features,
+without closing it entirely. On the Amazon and Coauthor graphs, both baselines are already strong,
+leaving less room for improvement.
 
-The average also hides single methods: 5 of the 48 GCN objective--graph means score above
-propagated features, three of them on PubMed. Across all three backbones, 16 of 144 means do, by
-at most 2.05 points (Appendix~\ref{app:shared}). The two sides also differ in width: the
-propagated features keep every input coordinate (300 to 6{,}805), the encoders have 256.
-Compressed to 256 principal components, without labels, they stay above the average pretrained GCN
-on five of the six graphs, though only by 0.2 to 0.3 points on PubMed and Amazon Photo, and fall
-below it on Amazon Computers and on WikiCS ($P_{256}$ in Table~\ref{tab:four-references}).
+The mean does not describe every method: 5 of the 48 GCN objective--graph means exceed propagated
+features, and 16 of 144 do so across all three backbones (Appendix~\ref{app:shared}). Nor are the
+representations equally wide. To compare at the same dimensionality, we retain the first 256
+principal components of the propagated features without using labels. This baseline still scores
+higher than the mean pretrained GCN on five of the six main graphs, although the margin is small
+on PubMed and Amazon Photo. Amazon Computers and WikiCS are the exceptions
+(Table~\ref{tab:four-references}).
 
 \subsection{When does pretraining beat averaging?}
 \label{sec:stress}
 
-The second row raises a natural question: when does pretraining beat averaging? The lower rows of
-Figure~\ref{fig:scoreboard} change, one at a time, what the comparison held fixed: the training
-recipe, the number of labels, the graph and the split. Pretraining overtakes averaging in a few
-identifiable cases, not on most graphs. Published methods, which report higher numbers, come in
-Section~\ref{sec:published}, once we have seen how the baselines are measured.
+When does the advantage of a learned representation become visible? The average describes a
+collection of methods under a controlled recipe, not the performance of a method selected for a
+particular graph. We first examine this distinction, then consider how the answer changes when
+labels are scarce or the split changes.
 
-\paragraph{Better recipes.}
-We tuned every method on every graph with a limited search, 16 random settings of its
-architecture, training and own hyperparameters besides the shared recipe, and retrained the best
-on validation with five new seeds (Appendix~\ref{app:e11}). Tuning lifts the average on every
-graph, the weakest methods most, but puts pretraining ahead of propagated features only on
-PubMed, by 1.35 points (interval 1.26 to 1.44), with seven of the eight methods above. A tuned
-model can gain far more over its own random initialization and still not catch up: the tuned CiteSeer
-model gains 21.5 points over its untrained version and ends 0.6 points below propagated
-features (Appendix~\ref{app:attribution}). Picking the single best tuned method per graph on
-validation, an analysis we decided after the search, also adds Cora: GraphCL is chosen there and
-on PubMed and leads by 1.7 points on both, while the chosen method is not ahead on the other four
-graphs. The highest test score among the tuned methods, which no rule could have selected, is 3.0
-points above propagated features on PubMed (Appendix~\ref{app:followups}).
+\paragraph{Tuning and selecting a method.}
+For each objective and main graph, we compare the shared GCN recipe with 16 randomly sampled
+configurations, selecting with our default probe on validation and retraining with five held-out
+training seeds
+(Appendix~\ref{app:e11}). The tuned average is higher on all six graphs, but meets
+our criterion against propagated features only on PubMed. Selecting one tuned objective per graph
+on search-stage validation scores gives a more practical comparison: the selected GraphCL model
+leads by about 1.7 points on both Cora and PubMed, with none of the other four graphs meeting
+the criterion. This method-selection analysis was chosen after the search; the highest test
+scores are reported separately, not treated as selected models
+(Appendices~\ref{app:followups} and~\ref{app:attribution}).
 
-\paragraph{Fewer labels, a new graph, other splits.}
-Scarce labels favor pretraining on particular graphs, not on most. With one training label per
-class, it is ahead on Cora (+8.7 points) and Coauthor CS (+2.0), and at no budget from 1 to 20
-labels per class is it ahead on more than two graphs (Appendix~\ref{app:e9}). On WikiCS
-\citep{mernyei2020wikics}, a graph we added only after the six, as a test, pretraining is 0.8
-points behind, and none of the eight methods is above (Appendix~\ref{app:e6}). Finally,
-the public splits of the citation graphs are small and fixed, so we rescored every model and the
-propagated features on ten random splits of each graph, with 10\% of the nodes for training, 10\%
-for validation and 80\% for testing. Pretraining is behind on all seven graphs, by 0.5 to 4.4
-points, with every interval below zero (Appendix~\ref{app:e13}). Scored with our probe alone, the
-same splits had put it ahead on Cora and CiteSeer; Section~\ref{sec:probe} shows why.
+A tuned model can improve substantially over its own initialization without surpassing fixed
+features. On CiteSeer, the selected model gains 21.5 points over its matched untrained encoder but
+still falls below propagated features. The distinction between the two comparisons therefore
+matters even after tuning.
+
+\paragraph{Labels and splits.}
+With one training label per class, the pretrained mean leads propagated features on Cora by 8.7
+points and on Coauthor CS by 2.0, using the standard validation set for probe selection. PubMed
+also has a positive mean difference at this budget, but does not meet our criterion. At none of the tested budgets from 1 to 20 training labels per class does the pretrained mean
+meet our criterion on more than two graphs
+(Appendix~\ref{app:e9}). The additional WikiCS graph also favors propagation under the shared
+recipe \citep{mernyei2020wikics}. On ten random 10/10/80 splits of each of the seven graphs, the
+shared-recipe pretrained mean falls below propagated features on every graph. Yet with our default
+probe alone, the same random splits favor pretraining on Cora and CiteSeer. This reversal comes
+from that probe (Section~\ref{sec:probe}).
 
 \subsection{Where averaging is the wrong baseline}
 \label{sec:boundary}
 
-On every graph so far, linked nodes tend to share a label, and that is what makes averaging
-work. On heterophilous graphs, where linked nodes tend to differ \citep{platonov2023heterophily},
-averaging can erase the signal. On Roman-empire, propagated features score 44.8\%, against
-64.5\% for the raw features. There the fixed baseline must keep the raw features: placing $X$,
-$\hat AX$ and $\hat A^2X$ side by side reaches 76.0\%. On Roman-empire, Amazon-ratings and
-Minesweeper, we compared each backbone with the best of these fixed representations, chosen on
-validation. No backbone's average is ahead by a point on any of the three graphs. The closest,
-the Transformer on Minesweeper, leads by 0.4 points of ROC-AUC (the score used for its two
-classes), and its untrained version scores higher still (Appendix~\ref{app:e10}).
+The graphs considered so far are homophilous: linked nodes tend to share labels. This helps explain
+why averaging is effective, but it is not a property of every graph. On Roman-empire, for example,
+propagation lowers raw-feature accuracy from 64.5\% to 44.8\%, while concatenating $X$, $\hat AX$
+and $\hat A^2X$ gives 76.0\%. On three heterophilous graphs (Roman-empire, Amazon-ratings and
+Minesweeper; \citealp{platonov2023heterophily}), we therefore select a fixed representation on
+validation. No backbone's pretrained mean meets the one-point criterion against this reference.
+The Transformer on Minesweeper scores slightly above the fixed baseline, but its untrained
+version scores higher still
+(Appendix~\ref{app:e10}).
 
-Changing the labels on one graph has the same effect. The 169{,}343 papers of ogbn-arxiv have both
-a subject and a publication year \citep{hu2020ogb,lim2021linkx}; the two tasks share the graph,
-the features and the pretrained models, but not the classes or the split. 65\% of the citations
-join papers with the same subject, but only 22\% join papers from the same period, about what
-chance alone would give with five periods (Table~\ref{tab:datasets}). On subjects, the average
-pretrained GCN trails propagated features by 1.0 point. On years it leads by 3.1, but the untrained
-GCN is already above them too, and against the side-by-side features the lead shrinks to 0.5
-(Appendix~\ref{app:arxiv-tasks}). The right fixed baseline depends on the graph and on the labels:
-keep the raw features beside the propagated ones.
+The appropriate baseline can also depend on the task. We use the same graph, features and
+pretrained models of ogbn-arxiv to classify papers by subject and by publication period, using
+different labels and splits \citep{hu2020ogb,lim2021linkx}. The subject labels have higher edge
+homophily (Table~\ref{tab:datasets}), and there the average pretrained GCN trails propagated
+features by 1.0 point. For years, the average pretrained GCN exceeds propagated
+features by 3.1 points, but the untrained encoder does so too. Against the concatenated features,
+the pretrained advantage is only 0.5 points (Appendix~\ref{app:arxiv-tasks}). A fixed baseline
+should therefore preserve information that propagation alone may remove.
 
-\section{Measured how? The evaluation moves the baselines far more than the pretrained models}
+\section{Measured how? The evaluation affects the two sides differently}
 \label{sec:probe}
 
-Every cell of Figure~\ref{fig:scoreboard} subtracts two scores, each from a probe fitted on one
-representation. How much do these scores depend on the way they are measured?
-Figure~\ref{fig:measurement} changes one choice of the measurement at a time, with every network
-weight fixed: the classifier, which leaves the embeddings untouched, or the normalization
-statistics and the size of the embeddings. Each time, the baseline moves by 7.8 to 25.5 points and the pretrained networks by
-less than half a point.
+So far, we have asked what pretraining is compared against. We now ask how the two representations
+are compared. Figure~\ref{fig:measurement} illustrates four interventions with encoder weights fixed.
+Changing the probe leaves the embeddings untouched; recomputing normalization statistics or
+rescaling the embeddings changes their values without updating the weights. In these examples,
+the baseline accuracy changes by 7.8 to 25.5 points, while the pretrained mean changes by less
+than half a point.
 
 \begin{figure}[htb]
   \centering
@@ -355,82 +340,79 @@ less than half a point.
   fixed. Gray: the baseline of the comparison (propagated features for $D$, the untrained GCN for
   $G$); blue: the pretrained GCNs, mean of eight objectives. Right: the comparison before and after
   the change. The first two groups change the classifier; the third recomputes the encoder's
-  normalization statistics, and with them the embeddings of every network; the fourth multiplies
-  each embedding by one positive number. The last two use the 100-step probe. Ten seeds.}
+  normalization statistics, and with them the embeddings of every network; the fourth rescales the
+  embeddings by a common positive factor for each model. The last two use the 100-step probe.
+  Ten seeds.}
   \label{fig:measurement}
 \end{figure}
 
 \subsection{In this study}
 \label{sec:probe-ours}
 
-\paragraph{The probe moves the propagated features.}
-With our probe alone, propagated features score 71.5\% on Cora and 46.8\% on CiteSeer. With the
-best-on-validation probe, which picks liblinear for them, they score 82.0\% and 72.3\%, while
-the pretrained means move by 0.1 and 0.4 points. The probe alone decides the sign: pretraining
-looks 8.5 and 19.5 points ahead with our probe, and is 1.9 and 5.5 points behind with the better
-one. What matters is how the features are rescaled before the classifier, not the classifier
-itself. Our probe standardizes each coordinate with the statistics of the 120 to 140 labeled
-training nodes. Changing only this choice, to no rescaling or to liblinear's unit-length vectors,
-recovers 91 to 102\% of the gap between the two probes, and standardizing with the statistics of
-every node recovers 54 to 66\%; changing the classifier from multinomial to one-vs-rest recovers
-at most 3\% (Appendix~\ref{app:e14}, where the reading was fixed in advance). The pretrained
-means move by at most half a point across all these probes. The same rescaling had put
-pretraining ahead on the random splits of Cora and CiteSeer (Section~\ref{sec:stress}). On the dense features of the Amazon, Coauthor and WikiCS
-graphs both probes give the same sign (Appendix~\ref{app:e6}). A probe that scores the baseline
-poorly inflates the advantage, which is why every comparison with propagated features uses the
-better of the two.
+\paragraph{Why the probe matters for propagated features.}
+The example from Cora in Figure~\ref{fig:cora} is even more pronounced on CiteSeer. Our default
+probe scores propagated features at 46.8\%; the best-on-validation rule selects liblinear and
+raises this to 72.3\%. The pretrained mean changes by only 0.4 points. The apparent advantage of
+pretraining changes from $+19.5$ to $-5.5$ points.
 
-\paragraph{The normalization statistics move the untrained network.}
-Our encoders use batch normalization (BatchNorm; \citealp{ioffe2015bn}), which subtracts a mean
-and divides by a standard deviation, both measured on the data during training and stored for
-evaluation. An untrained network has never measured them and keeps the defaults, a mean of zero
-and a variance of one. On Coauthor CS its outputs are therefore much smaller than those of the
-pretrained networks, and the 100-step probe, which starts from random weights and stops after a
-fixed number of steps, does poorly on such small inputs: it reports a training gain of 9.5
-points, against 1.5 with our probe. Recomputing the statistics of every network in one pass over
-the graph, with no labels and every weight fixed, raises the untrained score from 82.3\% to
-90.1\%, while the pretrained mean stays at 91.9\%, and the gain falls to 1.8 points
-(Appendix~\ref{app:measurement}). Size alone explains most of it. Multiplying each embedding by
-one positive number, so that it has the average size of the pretrained ones, changes nothing a
-linear classifier could not undo, yet cuts the gain from 9.5 to 1.3 points. Across the nine
-combinations of the three backbones with the Amazon and Coauthor graphs, recomputing the
-statistics shrinks the extra gain the 100-step probe reports from 6.4 to 0.6 points on average,
-and rescaling alone shrinks it to 2.3, most of the way. Both outcomes were judged by rules fixed
-in advance (Appendices~\ref{app:e7} and~\ref{app:e14}). The GIN on the Amazon graphs is the
-exception: there rescaling removes less than half.
+The two probes differ in feature preprocessing, classifier formulation and fitting procedure.
+To identify which choice matters, we vary preprocessing and classifier formulation with a common
+solver (Appendix~\ref{app:e14}). Replacing standardization based on the labeled training nodes
+with no rescaling or unit-length normalization recovers almost the entire accuracy gap on Cora
+and CiteSeer (91--102\%). Standardizing over all nodes recovers 54--66\%; changing from
+multinomial to one-vs-rest logistic regression recovers at most 3\%. The pretrained means remain
+within half a point across these probes. On the Amazon, Coauthor and WikiCS graphs,
+the two probes agree on the sign of the comparison (Appendix~\ref{app:e6}).
 
-\paragraph{What this changes, and what it does not.}
-With few labels the 100-step probe fails differently. On CiteSeer it fits its 120 training labels
-almost perfectly and reports a gain of 1.5 points, against 8.6 with our probe; recomputing the
-statistics closes only part of that difference, so by our rule this failure too depends in part
-on the statistics (Appendix~\ref{app:e7}). None of this touches the comparisons of
-Section~\ref{sec:graph}: with a GCN and our probe, recomputing the statistics moves no gain by
-more than half a point and no difference from propagated features by more than 0.1. With other
-backbones it does matter: the GIN gain on Cora falls from 30.1 to 21.6 points, and on
-Roman-empire it changes sign (Appendix~\ref{app:e10}).
+These controls identify preprocessing as the main source of the discrepancy in the tested
+settings. They do not establish why training-node standardization harms propagated features so
+strongly. Selecting the probe on validation avoids imposing one preprocessing choice on every
+representation.
+
+\paragraph{Why normalization matters for untrained encoders.}
+Batch normalization (BatchNorm; \citealp{ioffe2015bn}) uses running means and variances estimated
+during training. An untrained encoder evaluated with its initial statistics uses a mean of zero
+and a variance of one. On Coauthor CS, this leaves its embeddings much smaller than those of the
+pretrained encoders. A probe trained on raw embeddings for only 100 Adam steps measures a gain
+of 9.5 points, compared with 1.5 under our default probe.
+
+We recompute the normalization statistics of every encoder in one unlabeled pass over the graph,
+with all trainable parameters fixed. The untrained GCN's accuracy rises from 82.3\% to 90.1\% under
+the 100-step probe, while the pretrained mean changes negligibly. The measured gain falls to 1.8
+points (Appendix~\ref{app:measurement}). Rescaling each model's original embeddings by a positive
+constant to match the pretrained scale reduces it to 1.3 points. Such rescaling does not change
+the class of linear decision functions available to the probe, but it changes how easily a
+fixed-budget optimizer can fit them.
+
+Across the nine combinations of the three backbones with the Amazon and Coauthor graphs,
+recalibration reduces the extra gain measured by the short probe from 6.4 to 0.6 points on
+average. Rescaling alone reduces it to 2.3, most of the way; the GIN on the Amazon graphs is an exception where
+rescaling removes less than half of the discrepancy (Appendices~\ref{app:e7} and~\ref{app:e14}).
+
+The short probe can also underestimate gains. On CiteSeer it fits its training
+labels almost perfectly and measures a smaller gain than our default probe; recalibration closes only part of the
+difference. With our default probe, recalibration has little effect on the main GCN comparisons,
+but can matter for other architectures, including the GIN on Cora and Roman-empire
+(Appendices~\ref{app:e7} and~\ref{app:e10}). The sensitivity depends on both the representation and
+the probe, not simply on whether an encoder has been trained.
 
 \subsection{In published results}
 \label{sec:published}
 
-The papers behind these methods report higher numbers than our shared recipe gives: GraphMAE and
-CCA-SSG \citep{hou2022graphmae,zhang2021ccassg} report 84.2\% on Cora, above the 82.0\% of
-propagated features. But each published number comes with its paper's own evaluation: feature
-preprocessing, splits, classifier and stopping rule. We collected 30 published results of eight
-methods (DGI, MVGRL, GRACE, GCA, BGRL, CCA-SSG, GraphMAE and AFGRL;
-\citealp{hassani2020mvgrl,zhu2021gca}) and re-implemented each paper's evaluation from its code.
-The re-implementations reproduce every baseline the papers computed themselves within 0.7 points
-(Appendix~\ref{app:e12}).
+Do these effects matter beyond our shared training recipe? Published GraphMAE and CCA-SSG results
+on Cora exceed the propagated-feature accuracy in our main grid
+\citep{hou2022graphmae,zhang2021ccassg}. However, the published evaluations differ in input
+preprocessing, splits and probes. We first reproduce the evaluation protocols of eight methods
+(DGI, MVGRL, GRACE, GCA, BGRL, CCA-SSG, GraphMAE and AFGRL;
+\citealp{hassani2020mvgrl,zhu2021gca}), covering 30 published results. Our re-implementations
+reproduce every baseline the papers report themselves within 0.7 points (Appendix~\ref{app:e12}).
 
-\paragraph{Under their own evaluation, published results split.}
-We first scored the propagated features with each paper's own evaluation and set them beside the
-published number. Scored this way, they fall at least a point short of 18 of the 30 results: all
-those of DGI, MVGRL and AFGRL, two each of GRACE, GCA, CCA-SSG and GraphMAE, and none of BGRL's.
-Here too the baseline decides the reading. These evaluations often score propagated features well
-below a regularized probe: our best-on-validation probe scores them higher in 18 of the 23 cases
-with a validation set, by up to 8.8 points. On Amazon Computers, for example, GCA's evaluation
-gives them 80.5\%, below GCA's published 87.85\%; ours gives 89.3\%, above it. This audit
-rescores only the baseline, so it shows how much the evaluation matters, not how large each
-method's advantage is.
+\paragraph{Comparing with published scores.}
+Under their own evaluation, published results split: propagated features fall at least one point
+below 18 of the 30, including all those of DGI, MVGRL and AFGRL and none of BGRL's. Yet the best-on-validation probe scores propagated features higher in 18
+of the 23 cases with a validation set. This comparison rescored only the fixed baseline: it
+shows that the reading of published results depends on how the baseline is scored, but does not establish the advantage
+of the pretrained method under a common rule.
 
 \begin{figure}[htb]
   \centering
@@ -442,39 +424,40 @@ method's advantage is.
   \label{fig:published}
 \end{figure}
 
-\paragraph{With one probe rule on both sides, some published recipes still win.}
-To measure the advantage itself, we retrained the official code of DGI, GraphMAE and CCA-SSG on
-the three citation graphs, ten seeds each, reproducing the published numbers within 0.7 points,
-and scored their embeddings and the propagated features by the same rule
-(Figure~\ref{fig:published}). The margins shrink, from 2.5 to 1.4 points on average (AFGRL's
-released embeddings, Amazon Computers and Coauthor CS: from 4.6 and 1.1 to 0.5 each), but not all
-vanish. GraphMAE and CCA-SSG stay ahead by at least a point on Cora (by 3.1 and 2.7) and PubMed
-(1.1 each), and DGI on Cora (2.3). Here the propagated features use the papers' row-normalized
-inputs, which score 80.4\% on Cora instead of 82.0\%. By our rule, Section~\ref{sec:graph}
-therefore describes this study's shared and tuned recipes, not every published recipe. A published
-recipe also wins on ogbn-arxiv: with BGRL's own recipe (a three-layer GCN with layer
-normalization, trained for 10{,}000 steps), our implementation reaches 71.3\% on the subject
-labels, above its untrained start (69.5\%) and propagated features (69.2\%), all scored with our
-probe (Appendix~\ref{app:arxiv}).
+\paragraph{Evaluating both representations.}
+We retrain the official implementations of DGI, GraphMAE and CCA-SSG on the three citation graphs
+with ten seeds, reproducing the published scores within 0.7 points. We then evaluate their
+embeddings and propagated features of the same preprocessed inputs using the same probe selection
+rule (Figure~\ref{fig:published}). The mean advantage falls from 2.5 to 1.4 points across these
+nine comparisons. For AFGRL's released embeddings of Amazon Computers and Coauthor CS, the advantages
+fall from 4.6 and 1.1 points to 0.5 each.
 
-Across this section the baseline is the end that moves. In our grid, changing the measurement
-moves it by 7.8 to 25.5 points and the pretrained models by less than half a point. With the
-official code, changing the probe moves propagated features by 2.2 points on average and the
-retrained models by 0.8, the baseline more in eight of the nine settings. Some published recipes
-do beat averaging, but a reported gain must say how both of its ends were measured.
+Several published methods nevertheless retain a clear lead. GraphMAE and CCA-SSG exceed the fixed
+baseline on Cora and PubMed by at least one point with intervals above zero, as does DGI on Cora.
+The Cora comparisons use the papers' row-normalized inputs, for which propagated features score
+80.4\% rather than the 82.0\% in our grid. On ogbn-arxiv, our implementation of BGRL with its
+published recipe also outperforms both baselines on the subject-classification task
+(Appendix~\ref{app:arxiv}). These results limit
+the comparison in Section~\ref{sec:graph} to our shared and tuned recipes, rather than graph SSL
+in general.
+
+The evaluation still affects the two representations differently: across the nine retrained
+settings, the mean absolute change from switching probes is 2.2 points for propagated features
+and 0.8 for pretrained embeddings, with a larger baseline change in eight of the nine cases.
+Better training and better evaluation are not competing explanations. A method can learn a
+stronger representation even when the original evaluation overstates its advantage.
 
 \section{Which method wins? It depends on the architecture}
 \label{sec:robust}
 
-Section~\ref{sec:probe} changed how much training appears to help. Within one backbone, though,
-all objectives share one untrained encoder, so moving that baseline shifts every gain by the same
-amount and leaves their order intact. Which method is best needs its own test: does a choice
-made with one classifier, or one encoder, hold with another?
+The evaluation can change how much pretraining appears to help. Does it also change which method
+we would choose? Within a fixed backbone in the shared grid, the objectives share an untrained
+reference, so changing that reference alone leaves their ranking unchanged. Changing the probe or
+the backbone need not do so.
 
-Figure~\ref{fig:rank-transfer} (left) shows the question on Cora. With a GCN, BGRL beats AFGRL;
-with a GIN the order reverses. GraphCL stays near the top with both. To compare whole rankings
-we use Kendall's $\tau_b$, which counts how many pairs of methods keep their order: 1 means the
-same order, 0 no relation, and $-1$ the reverse order.
+On Cora, BGRL beats AFGRL with a GCN, but the order reverses with a GIN
+(Figure~\ref{fig:rank-transfer}, left). We measure agreement between entire rankings using
+Kendall's $\tau_b$, where 1 denotes identical orderings and $-1$ reversed orderings.
 
 \begin{figure}[htb]
   \centering
@@ -487,30 +470,24 @@ same order, 0 no relation, and $-1$ the reverse order.
   \label{fig:rank-transfer}
 \end{figure}
 
-\paragraph{Across classifiers, rankings hold.}
-Changing the probe leaves the ranking of the eight methods nearly intact. The 100-step probe, a
-5{,}000-step probe and liblinear, each compared with ours, give a median $\tau_b$ of 0.93 over 54
-comparisons on the six graphs. A $k$-nearest-neighbor classifier, which predicts from the labels
-of the most similar training nodes, agrees less (median 0.79). Recomputing the normalization
-statistics, which lowers the GIN gain on Cora by 8.5 points, leaves the median ranking unchanged
-($\tau_b=1.00$).
+\paragraph{Changing the probe.}
+Across the three alternative linear probes, the median agreement with our default probe is
+$\tau_b=0.93$ over 54 comparisons. Cosine $k$-nearest neighbors agrees less closely (0.79).
+Recomputing normalization statistics leaves the median rank agreement at 1, even though it can
+substantially change the measured gain.
 
-\paragraph{Across architectures, they do not.}
-Keeping our probe and changing the backbone gives a median $\tau_b$ of 0.57, from 0.21 to 0.93
-over 18 comparisons. On Amazon Photo the GCN and Transformer rankings differ substantially,
-although the eight GCN means lie within one accuracy point. Seed noise explains little of it. We
-split the ten seeds into two halves of five: in 15 of 18 comparisons, even the 95th percentile of
-the agreement between backbones stays below the lowest agreement within a backbone
-(Appendix~\ref{app:tables}). On ogbn-arxiv the GIN and Transformer orders are nearly reversed
-($\tau_b=-0.79$).
+\paragraph{Changing the backbone.}
+With the probe fixed, the median rank agreement across backbones is 0.57, and falls as low as 0.21
+on the six main graphs. Variation across training seeds accounts for little of this difference:
+in 15 of 18 comparisons, the 95th percentile of agreement across backbones remains below the lowest
+agreement within a backbone in a seed-split analysis (Appendix~\ref{app:tables}). On ogbn-arxiv,
+with only three seeds, the GIN and Transformer rankings are nearly reversed ($\tau_b=-0.79$).
 
-\paragraph{Across recipes, partly.}
-Choosing the optimizer and learning rate for each method on validation reorders the methods too.
-On Cora and CiteSeer, agreement with the shared recipe ranges from 0.43 to 0.86, and GraphMAE on
-the Cora Transformer moves from seventh to second (Appendix~\ref{app:e3e5}). One method is
-consistently strong: GraphCL is first in 13 of the 18 dataset--backbone groups and in the top
-three in 17, although its lead is within seed noise in all four of its first places with a GCN
-(Appendix~\ref{app:tables}). A ranking measured with one encoder is evidence about that encoder.
+Changing training hyperparameters can also reorder objectives
+(Appendix~\ref{app:e3e5}). Some methods are more consistent than others: GraphCL ranks among the
+three best in 17 of the 18 main dataset--backbone groups, although its first-place margins with a
+GCN are within seed variation (Appendix~\ref{app:tables}). A ranking obtained with one encoder
+provides evidence about that encoder, not an architecture-independent ordering of objectives.
 
 \section{Relation to prior work}
 \label{sec:related}
@@ -527,8 +504,8 @@ of contrastive objectives. On PPI, \citet{thakoor2022bgrl} also found that switc
 mean pooling to graph attention helped BGRL but not GRACE. GraphMAE later reports different
 PPI scores for BGRL and GRACE after fitting their classifiers to convergence rather than
 for a fixed number of epochs \citep[Appendix~A.1]{hou2022graphmae}.
-Unlike these studies, we measure both baselines on the same models and quantify, with the weights
-fixed, how much more the evaluation moves them than the pretrained models.
+We build on these observations by studying both baselines together and using fixed-weight controls
+to measure how evaluation choices affect the reported gains.
 
 \paragraph{Comparing graph learning methods.}
 Prior work on supervised graph learning has documented sensitivity to data splits, baseline
@@ -541,8 +518,8 @@ tasks affect method rankings. GraphFM evaluates the same representations on node
 \citep{xu2024graphfm}, and GSTBench studies transfer across graphs \citep{song2025gstbench}.
 Concurrently with this work, \citet{eremeev2026benchmarking} re-evaluate four graph SSL methods on
 twelve node-level tasks with stronger, tuned encoders, compare them with tuned supervised networks
-and propose a new method. Their references are supervised; ours need no labels (the untrained
-encoder and propagated features), and we study how both ends of each comparison are measured.
+and propose a new method. Our focus is complementary: the untrained encoder and propagated features require no labels to
+construct, and we study how evaluation choices affect the comparisons with these representations.
 Molecular pretraining benchmarks also find that gains depend on the evaluation setup
 \citep{sun2022pretraining,wang2022molgrapheval}. Our design crosses objectives with backbones,
 then changes the probe on each saved model. This lets us compare changes due to retraining
@@ -556,10 +533,9 @@ regularization, feature scaling and the probe's generalization error
 \citet{lee2023normalization} show that normalization before the probe stabilizes visual SSL
 scores across fitting hyperparameters. \citet{wu2021batchnorm} study inference statistics
 recomputed at fixed model weights and their differences from training-time moving averages.
-We do not introduce either mechanism. We use fixed-weight and global-rescaling controls to
-measure their unequal effects on pretrained and untrained graph encoders: a training gain is
-the difference between two probe fits, so anything that moves one fit more than the other moves
-the gain. Outside graphs, re-evaluations under one protocol and one tuning budget found that
+We use these established mechanisms in fixed-weight and global-rescaling controls to quantify
+their unequal effects on pretrained and untrained graph encoders, and hence on measured training
+gains. Outside graphs, re-evaluations under one protocol and one tuning budget found that
 much of the reported progress in metric learning and in generative adversarial networks shrank
 \citep{musgrave2020reality,lucic2018gans}. We build on prior analyses of benchmark variance and reproducibility
 \citep{bouthillier2021variance,summers2021nondeterminism,pham2020variance} by estimating their
@@ -568,58 +544,52 @@ effects on both the gain and the ordering of objectives.
 \section{What to report}
 \label{sec:recommendations}
 
-The two baselines answer different questions, and this study needed both. The untrained network
-showed that pretraining helps the GCN on all six graphs. The propagated features showed that on
-most graphs training a network did not beat a fixed use of the same graph. Four practices would
-make both visible in a published result:
+A single accuracy score cannot tell us how much pretraining adds over what the encoder and
+the graph already provide. Our results suggest four practices:
 \begin{enumerate}
-  \item \textbf{Report both baselines, with absolute scores:} the raw features, a fixed
-  propagation of them (with the raw features beside it, as heterophilous graphs require), the
-  untrained encoder with the same architecture, and the pretrained encoder.
-  \item \textbf{Say how both ends of each comparison were measured:} the probe, its
-  preprocessing, penalty and fitting budget, and the normalization statistics of the encoder.
-  Preprocessing matters most for fixed features: standardizing each coordinate with the statistics
-  of a few labeled nodes underrates them. An untrained encoder should be scored with statistics
-  measured on the graph, or with both kinds.
-  \item \textbf{Keep a chosen method apart from the average of a grid:} report the selection
-  rule, the seeds held out from selection and the search budget, compare the chosen model with
-  its own untrained version, and label a best test score as such.
-  \item \textbf{Claim that a ranking transfers only where it was measured:} a method chosen with
-  one encoder or task is evidence about that encoder or task.
+  \item \textbf{Report both baselines and their absolute scores.} Include raw features, propagated
+  features (alongside raw features when propagation loses information), the matching untrained
+  encoder and the pretrained encoder.
+  \item \textbf{Make the evaluation comparable.} Report probe preprocessing, regularization,
+  fitting budget and encoder normalization statistics. Use the same validation-based selection
+  rule for the representations. When the unlabeled graph is available, score untrained BatchNorm
+  encoders with recalibrated statistics, or report both initial and recalibrated results.
+  \item \textbf{Distinguish method selection from averaging.} Report how configurations and
+  objectives were chosen, the search budget and the held-out training seeds. Compare selected
+  models with their own untrained counterparts; label the best observed test score as such.
+  \item \textbf{Keep rankings tied to the conditions in which they were measured.} Establish
+  whether they transfer before drawing conclusions across architectures or tasks.
 \end{enumerate}
-The untrained baseline also earned its place during development. It exposed a DGI
-implementation in which the real and corrupted graphs used separate normalization statistics,
-and other errors that produced plausible-looking results (Appendix~\ref{sec:details}).
+The untrained baseline is also a useful diagnostic: during development it exposed implementation
+errors that otherwise produced plausible-looking results (Appendix~\ref{sec:details}).
 
 \paragraph{Limitations.}
-Our evidence concerns frozen encoders and node classification on graphs seen during pretraining,
-mostly graphs where linked nodes share labels; fine-tuning, transfer to new graphs and graph-level
-tasks are outside its scope. Recomputing normalization statistics needs the graph at evaluation
-time, so a deployment on new graphs would have to say which nodes and edges it uses. The grid has
-three two-layer architectures and eight objectives; other reconstruction objectives and decoders
-exist \citep{li2023maskgae,tan2023s2gae,hou2023graphmae2}. The joint search tuned the GCN only,
-with 16 random configurations per objective, and the tuned and official recipes were scored on
-the standard splits only. We did not isolate which ingredients of the official GraphMAE and
-CCA-SSG code let it beat propagated features, nor why standardizing with a few labeled nodes
-lowers those features (Appendix~\ref{app:e14}).
+Our evidence concerns frozen encoders in transductive node classification, not fine-tuning,
+transfer to new graphs or graph-level tasks. Most graphs are homophilous; the additional
+heterophilous graphs and ogbn-arxiv extend the scope without making the results universal.
+Recalibrating normalization statistics requires unlabeled data at evaluation time, and in
+inductive settings the permitted nodes and edges must be specified. Our grid covers eight
+objectives and three architectures; other masked reconstruction objectives and decoders exist
+\citep{li2023maskgae,tan2023s2gae,hou2023graphmae2}. Joint tuning covers only the GCN with a limited
+search budget, and tuned and official implementations are evaluated on their standard splits.
+The joint search uses the default probe to select configurations and the best-on-validation rule
+for final evaluation. We have not isolated which ingredients make the stronger published recipes
+successful, or why training-node standardization harms propagated features.
 
-Pretraining uses no labels, but choosing a probe, a recipe or a method uses the validation labels.
-Our intervals cover seed variation for a fixed graph, split, implementation and probe: they do not
-repeat a search, sample new datasets or correct for multiple comparisons, and three seeds on
-ogbn-arxiv and five in the joint search limit precision. Details as small as the number of CPU
-threads can change which penalty the probe selects (Appendices~\ref{app:protocol}
-and~\ref{sec:seeds}). Falling short of a rule's threshold is not evidence that two scores are
-equal.
+Pretraining and fixed representations use no labels to construct, but probe and configuration
+selection use validation labels. Our intervals are pointwise and conditional on the observed
+splits, models and selection procedures; they do not repeat the search or account for uncertainty
+across new datasets or multiple comparisons. The five held-out seeds in the joint search and the
+three on ogbn-arxiv also limit precision. Implementation and hardware sensitivity are discussed
+in Appendices~\ref{app:protocol} and~\ref{sec:seeds}.
 
 \paragraph{Conclusion.}
-What does graph self-supervised pretraining add? In this study, something over its own random
-initialization on every graph and, with one shared recipe, rarely something over averaging each
-node's features with its neighbors'; the strongest published recipes do add something on two
-citation graphs. How much it appears to add depends less on the pretrained model than on how its
-baselines are measured, and which method adds the most depends on the architecture. Evaluating
-graph self-supervised pretraining therefore means separating what is learned from what the
-architecture, the graph and the evaluation already provide. A pretraining gain should name its
-baseline and say how both of its ends were measured.
+Pretraining can improve an encoder without outperforming a fixed use of the graph. Some published
+methods achieve both, but the size of their advantage depends on how it is measured. Our results
+show that the evaluation can affect baselines far more than pretrained representations, and that
+the choice of encoder matters for which objective works best. The question is not just whether pretraining helps, but what it adds
+to the encoder and graph. A reported gain is informative only when its baseline and the way both
+representations were evaluated are clear.
 
 \paragraph{Code and data.} \codestatement
 
@@ -666,7 +636,7 @@ experiments are listed in Table~\ref{tab:design}) and to the appendix that detai
     Ten random splits & E13 & \ref{app:e13} \\
     Heterophilous graphs; the wider fixed family & E10 & \ref{app:e10}, \ref{app:attribution} \\
     Subjects and years of ogbn-arxiv & E1, E7 & \ref{app:arxiv-tasks} \\
-    \multicolumn{3}{@{}l}{\emph{Section~\ref{sec:probe}: the evaluation moves the baselines far more than the pretrained models}} \\
+    \multicolumn{3}{@{}l}{\emph{Section~\ref{sec:probe}: the evaluation affects the two sides differently}} \\
     The probe moves the propagated features; what in the probe does it & E2, E6, E14 & \ref{app:e6}, \ref{app:e14} \\
     Normalization statistics move the untrained encoder & E7 & \ref{app:measurement}, \ref{app:e7} \\
     The size of the embeddings alone & E14 & \ref{app:measurement}, \ref{app:e14} \\
@@ -773,7 +743,7 @@ The selection uses the mean validation score of each objective's chosen configur
 seeds 100--102, which were scored with our probe. It never uses the final seeds 0--4, whose test
 scores evaluate the chosen pipeline with the best-on-validation probe, as for the tuned averages.
 GraphCL is selected on Cora and PubMed, ahead by $1.72\ [0.98,2.46]$ and $1.68\ [1.10,2.22]$
-points; GraphMAE on Coauthor CS, ahead by $0.46\ [0.38,0.53]$. The selected method trails on the
+points; GraphMAE on Coauthor CS, above propagation by $0.46\ [0.38,0.53]$. The selected method trails on the
 other three graphs (Appendix~\ref{app:attribution}). The tuned architectures differ from the
 shared one, so their training gains need their own untrained encoders. For five graphs we
 replayed the full model constructor with matching PyTorch and PyG versions and rescored both

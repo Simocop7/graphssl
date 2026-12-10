@@ -54,7 +54,7 @@ def reference_tables():
         r" & \multicolumn{5}{c}{Test accuracy (\%)}"
         r" & \multicolumn{2}{c}{Pretrained minus baseline (points)} & Objectives \\"
         r" \cmidrule(lr){2-6}\cmidrule(lr){7-8}"
-        r" Dataset & $X$ & $P$ & $P_{256}$ & $U$ & $T$ & $G=T-U$ & $D=T-P$ & above $P$",
+        r" Dataset & $X$ & $P$ & $P_{256}$ & $U$ & $T$ & $G$ & $D$ & above $P$",
         rows,
     )
     selected = pd.read_csv(OUT / "selected_pipeline.csv")

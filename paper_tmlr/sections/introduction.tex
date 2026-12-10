@@ -1,23 +1,22 @@
 \section{Introduction}
 \label{sec:intro}
 
-Self-supervised pretraining trains a graph neural network without labels, on a task the graph
-poses itself: for example, recognizing two randomly perturbed copies of the same node as the
-same node. The trained network is then frozen. It turns every node into a vector, and a linear
-classifier learns to predict labels from these vectors using a few labeled nodes. If pretraining
-works, these vectors should serve the classifier better than what one gets without it.
+Self-supervised pretraining aims to learn useful node representations without labels. A graph
+neural network is trained on a task defined by the graph itself, such as matching two perturbed
+views of the same node. The encoder is then frozen, and a linear classifier uses its representations
+to predict node labels. If pretraining works, those representations should be more useful than
+what we can obtain without it.
 
-Better than what? Figure~\ref{fig:cora} places four answers on one accuracy line for the Cora
-citation graph. A graph convolutional network (GCN) with random weights scores 73.2\%.
-Pretraining the same network raises this to 80.1\%, on average over eight self-supervised
-methods: a gain of 6.85 points. But averaging each paper's word features with those of its
-citation neighbors, twice, scores 82.0\%, and there is nothing to train. We call these the
-propagated features. The pretrained network is better than random and worse than averaging.
+Better than what? Figure~\ref{fig:cora} gives four answers on the Cora citation graph. A graph
+convolutional network (GCN) with random weights scores 73.2\%. Pretraining the same network raises
+this to 80.1\%, on average over eight self-supervised methods. Yet combining each paper's features
+with those of its citation neighbors twice gives 82.0\%, without training an encoder. We call
+these the propagated features. The average pretrained GCN is better than random and worse than averaging.
 
-These positions are themselves measurements, and the baselines are the ones that move. Score the
-propagated features with a classifier that standardizes each coordinate, as ours does by default,
-and they drop to 71.5\%: pretraining now looks 8.5 points ahead, while the pretrained network
-itself moves by 0.1 points (Section~\ref{sec:probe}).
+Now change only the linear probe. Standardizing the propagated features using the labeled training
+nodes lowers their accuracy to 71.5\%, while the pretrained mean changes by just 0.1 percentage
+points. The same pretrained representations now appear to outperform the fixed baseline. What
+looked like a difference in representation quality depends on how we measure it.
 
 \begin{figure}[htb]
   \centering
@@ -31,40 +30,34 @@ itself moves by 0.1 points (Section~\ref{sec:probe}).
   \label{fig:cora}
 \end{figure}
 
-The two baselines answer different questions. The untrained network asks whether training
-improved the network. The propagated features ask whether training a network was worth it at all,
-compared with a fixed use of the same graph that needs no training. A real improvement can lose
-the second comparison. Neither baseline is new: averaging with neighbors is simplified graph
-convolution \citep{wu2019sgc}, and DGI and BGRL report untrained networks
+The two baselines answer different questions. The untrained encoder asks whether pretraining
+improved the network. The propagated features ask whether the trained network offers an advantage
+over a fixed use of the same graph. A real improvement can lose the second comparison.
+
+Neither baseline is new: feature propagation underlies simplified graph convolution
+\citep{wu2019sgc}, and DGI and BGRL report untrained encoders
 \citep{velickovic2019dgi,thakoor2022bgrl}. Recent benchmarks compare graph self-supervised methods
-with each other \citep{ma2024gcleval} or with tuned supervised networks
-\citep{eremeev2026benchmarking}. What is new here is measuring both baselines on the same models,
-and showing, with every network weight fixed, that the evaluation moves the baselines far more than
-the pretrained models. A measured gain mixes what pretraining learned with what the architecture,
-the graph and the evaluation already provide; the untrained network, the propagated features and
-these fixed-weight changes separate the three. We study eight methods, three network
-architectures and six standard node-classification graphs, first with one shared training recipe,
-then with each method tuned, and finally against the official code of published methods. We make
-three findings:
+with one another \citep{ma2024gcleval} or with tuned supervised networks
+\citep{eremeev2026benchmarking}. Our focus is different: we examine both label-free baselines
+alongside the same pretrained models and ask how the evaluation affects each side of the
+comparison. By changing the evaluation while keeping encoder weights fixed, we distinguish
+changes in measured performance from those that require learning new weights.
+
+Our study covers eight methods, three encoder architectures and six benchmark graphs, with
+additional experiments on heterophilous graphs and ogbn-arxiv. Three findings emerge:
 \begin{itemize}
-  \item \textbf{Better than random, rarely better than averaging} (Section~\ref{sec:graph}).
-  With the shared recipe, the average pretrained GCN beats its random initialization on all six
-  graphs,
-  but scores below the propagated features on five and is not clearly different from them on the
-  sixth. Tuning each method puts pretraining ahead only on PubMed, and on ten random splits of each
-  graph it is ahead nowhere. The official code of GraphMAE and CCA-SSG does beat the propagated
-  features, by at least a point on Cora and PubMed, so this finding describes our shared and tuned
-  recipes.
-  \item \textbf{The evaluation moves the baselines far more than the pretrained models}
-  (Section~\ref{sec:probe}). Changing only how a representation is scored moves the propagated
-  features and the untrained network by 7.8 to 25.5 points, and the pretrained networks by less
-  than half a point. The propagated features suffer from a classifier that standardizes each
-  coordinate with the statistics of a few labeled nodes. The untrained network has never measured
-  the averages its normalization layers rely on; recomputing them, with every weight fixed, cuts
-  the gain a common evaluation reports on Coauthor CS from 9.5 to 1.8 points. In published
-  comparisons too, scoring both sides by one rule nearly halves the official code's margins.
-  \item \textbf{The winner depends on the architecture} (Section~\ref{sec:robust}). Rankings of
-  the eight methods agree across classifiers (median Kendall $\tau=0.93$) far more than across
-  architectures (0.57, as low as 0.21).
+  \item \textbf{Improving an encoder is not the same as beating a fixed baseline}
+  (Section~\ref{sec:graph}). Under a shared training recipe, the average pretrained GCN improves
+  on its initialization on all six graphs but falls below propagated features on five. Tuning
+  and official implementations reveal conditions under which pretraining does offer an advantage,
+  so this shortfall describes our shared and tuned recipes, not every published one.
+  \item \textbf{The evaluation can change the apparent value of pretraining}
+  (Section~\ref{sec:probe}). Changes to probe preprocessing and normalization statistics affect
+  baselines much more than pretrained models in several settings. On CiteSeer, probe preprocessing reverses the
+  comparison with propagated features; on Coauthor CS, recalibrating normalization statistics
+  removes most of the gain measured by a short linear probe. The evaluation also matters for official implementations.
+  \item \textbf{The best method depends on the encoder}
+  (Section~\ref{sec:robust}). Rankings are more stable across linear probes than across
+  architectures, even after accounting for variation across training seeds.
 \end{itemize}
-Section~\ref{sec:recommendations} turns these findings into four reporting practices.
+Together, these findings motivate four reporting practices (Section~\ref{sec:recommendations}).

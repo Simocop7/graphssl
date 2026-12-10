@@ -13,8 +13,8 @@ of contrastive objectives. On PPI, \citet{thakoor2022bgrl} also found that switc
 mean pooling to graph attention helped BGRL but not GRACE. GraphMAE later reports different
 PPI scores for BGRL and GRACE after fitting their classifiers to convergence rather than
 for a fixed number of epochs \citep[Appendix~A.1]{hou2022graphmae}.
-Unlike these studies, we measure both baselines on the same models and quantify, with the weights
-fixed, how much more the evaluation moves them than the pretrained models.
+We build on these observations by studying both baselines together and using fixed-weight controls
+to measure how evaluation choices affect the reported gains.
 
 \paragraph{Comparing graph learning methods.}
 Prior work on supervised graph learning has documented sensitivity to data splits, baseline
@@ -27,8 +27,8 @@ tasks affect method rankings. GraphFM evaluates the same representations on node
 \citep{xu2024graphfm}, and GSTBench studies transfer across graphs \citep{song2025gstbench}.
 Concurrently with this work, \citet{eremeev2026benchmarking} re-evaluate four graph SSL methods on
 twelve node-level tasks with stronger, tuned encoders, compare them with tuned supervised networks
-and propose a new method. Their references are supervised; ours need no labels (the untrained
-encoder and propagated features), and we study how both ends of each comparison are measured.
+and propose a new method. Our focus is complementary: the untrained encoder and propagated features require no labels to
+construct, and we study how evaluation choices affect the comparisons with these representations.
 Molecular pretraining benchmarks also find that gains depend on the evaluation setup
 \citep{sun2022pretraining,wang2022molgrapheval}. Our design crosses objectives with backbones,
 then changes the probe on each saved model. This lets us compare changes due to retraining
@@ -42,10 +42,9 @@ regularization, feature scaling and the probe's generalization error
 \citet{lee2023normalization} show that normalization before the probe stabilizes visual SSL
 scores across fitting hyperparameters. \citet{wu2021batchnorm} study inference statistics
 recomputed at fixed model weights and their differences from training-time moving averages.
-We do not introduce either mechanism. We use fixed-weight and global-rescaling controls to
-measure their unequal effects on pretrained and untrained graph encoders: a training gain is
-the difference between two probe fits, so anything that moves one fit more than the other moves
-the gain. Outside graphs, re-evaluations under one protocol and one tuning budget found that
+We use these established mechanisms in fixed-weight and global-rescaling controls to quantify
+their unequal effects on pretrained and untrained graph encoders, and hence on measured training
+gains. Outside graphs, re-evaluations under one protocol and one tuning budget found that
 much of the reported progress in metric learning and in generative adversarial networks shrank
 \citep{musgrave2020reality,lucic2018gans}. We build on prior analyses of benchmark variance and reproducibility
 \citep{bouthillier2021variance,summers2021nondeterminism,pham2020variance} by estimating their
