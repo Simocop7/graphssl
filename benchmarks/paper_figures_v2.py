@@ -702,7 +702,7 @@ def scoreboard_rows(analysis: Path) -> list[tuple[str, list[tuple[str, dict]]]]:
         ]),
         ("Tuned recipes vs propagated features: 5 new seeds", [
             ("mean of 8 tuned objectives", row(tuned, "D", "lo")),
-            ("one objective chosen on validation", row(selected, "D", "lo")),
+            ("one objective chosen on validation \u2020", row(selected, "D", "lo")),
         ]),
         ("Shared recipe vs propagated features, other labels and splits", data),
     ]  # fmt: skip
@@ -744,9 +744,9 @@ def fig_scoreboard(analysis: Path, out: Path) -> None:
     for spine in ax.spines.values():
         spine.set_visible(False)
     ax.grid(False)
-    ax.text(-0.52, y + 0.1, "Pretrained minus baseline, in accuracy points. Blue: pretraining "
-            "ahead; orange: behind.\nOutlined: ahead by at least one point, with a 95% interval "
-            "above zero. Other blue cells do not meet this margin.",
+    ax.text(-0.52, y + 0.1, "Pretrained minus baseline, in accuracy points. Blue: above the baseline; orange: below.\n"
+            "Outlined: ahead, i.e. at least one point with a 95% interval above zero. "
+            "\u2020 Decided after the search.",
             transform=ax.get_yaxis_transform(), ha="left", va="top", fontsize=8,
             color=INK_2, linespacing=1.4)  # fmt: skip
     fig.tight_layout(pad=0.3)
