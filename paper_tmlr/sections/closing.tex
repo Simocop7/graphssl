@@ -1,52 +1,66 @@
-\section{What to report}
+\section{Implications for evaluation and reporting}
 \label{sec:recommendations}
 
-The two baselines answer different questions, and this study needed both. The untrained network
-showed that pretraining helps the GCN on all six graphs. The propagated features showed that on most graphs
-training a network did not beat a fixed use of the same graph. Four practices would make both
-visible in a published result:
+Our findings suggest four practices for studies evaluating frozen graph encoders:
 \begin{enumerate}
-  \item \textbf{Report both baselines, with absolute scores:} the raw features, a fixed
-  propagation of them (with the raw features beside it, as heterophilous graphs require), the
-  untrained encoder with the same architecture, and the pretrained encoder.
-  \item \textbf{Say how both ends of each comparison were measured:} the probe, its
-  preprocessing, penalty and fitting budget, and the normalization statistics of the encoder. An
-  untrained encoder should be scored with statistics measured on the graph, or with both kinds.
-  \item \textbf{Keep a chosen method apart from the average of a grid:} report the selection
-  rule, the seeds held out from selection and the search budget, and label a best test score as
-  such.
-  \item \textbf{Claim that a ranking transfers only where it was measured:} a method chosen with
-  one encoder or task is evidence about that encoder or task.
+  \item \textbf{Report absolute scores and both reference comparisons.} Include raw features,
+  fixed graph propagation and an architecture-matched untrained encoder alongside the
+  pretrained encoder. Where propagation is unsuitable, include fixed features that preserve
+  the original inputs. Report $G$ and $D$ separately, with paired uncertainty where applicable.
+  \item \textbf{Specify the evaluation protocol for each representation.} Report feature
+  preprocessing, classifier, regularization, fitting budget and validation selection rule.
+  If using BatchNorm, state whether statistics are stored at initialization, learned during
+  training or recalibrated from unlabeled data. Report both the original and recalibrated
+  untrained scores when normalization is relevant and the evaluation setting permits calibration.
+  Check that a probe does not systematically disadvantage one reference through scale or a
+  finite fitting budget.
+  \item \textbf{Separate objective averages from selected pipelines.} Document the search
+  budget, validation selection rule and seeds held out from selection. Use a baseline matched
+  to the selected architecture. Report the mean of a grid, the validation-selected pipeline
+  and any oracle test maximum as distinct quantities.
+  \item \textbf{Report the scope of ranking comparisons.} Specify architectures, tasks,
+  datasets and probes. Quantify variability across seeds and avoid interpreting small or
+  uncertain differences as robust method rankings.
 \end{enumerate}
-The untrained baseline also earned its place during development. It exposed a DGI
-implementation in which the real and corrupted graphs used separate normalization statistics,
-and other errors that produced plausible-looking results (Appendix~\ref{sec:details}).
+The untrained reference is also useful during development: it helped expose implementation
+errors that otherwise produced plausible-looking results (Appendix~\ref{sec:details}).
 
 \paragraph{Limitations.}
-Our evidence concerns frozen encoders and node classification on graphs seen during pretraining,
-mostly graphs where linked nodes share labels. Fine-tuning, transfer to new graphs and
-graph-level tasks are outside its scope. Recomputing the normalization statistics needs the
-graph at evaluation time; a deployment on new graphs would have to say which nodes and edges are
-available for it. The grid has three two-layer architectures and eight objectives, and other
-reconstruction objectives and decoders exist \citep{li2023maskgae,tan2023s2gae,hou2023graphmae2}.
-The joint search tuned the GCN only, with 16 random configurations per objective; the other
-backbones were tuned for optimizer and learning rate on Cora and CiteSeer alone. A search keeps
-the encoder family fixed.
-The official GraphMAE and CCA-SSG code beats propagated features where our recipes do not
-(Section~\ref{sec:published}); which of its ingredients (encoder, preprocessing, training length)
-makes the difference was not isolated.
-Seed intervals hold the graph, split, implementation and probe fixed. Three seeds on ogbn-arxiv,
-and five in the joint search, limit precision. The hardware differs across graphs, and the
-thread count can change which penalty the probe selects (Appendices~\ref{app:protocol}
-and~\ref{sec:seeds}). The selection of one method, the wider fixed baseline and the scale control
-were decided after seeing the results; they are labeled as such. Falling short of a rule's
-threshold is not evidence that two scores are equal.
+Our evidence concerns frozen encoders for transductive node classification, mostly on graphs
+with substantial label homophily. Fine-tuning, transfer to unseen graphs and graph-level tasks
+are outside its scope. BatchNorm recalibration uses unlabeled graph data; in an inductive
+setting, the data available at calibration time must be specified. The fixed-feature family is
+not an exhaustive search over graph filters, and feature widths and computational costs differ
+between fixed propagation and learned representations.
+
+The shared grid includes three two-layer architectures and eight objectives or adaptations;
+other reconstruction objectives and decoders exist \citep{li2023maskgae,tan2023s2gae,hou2023graphmae2}.
+The joint search tunes only GCNs and evaluates 16 random configurations plus the shared recipe
+per objective; the other backbones are tuned for optimizer and learning rate on Cora and
+CiteSeer alone. The official GraphMAE and CCA-SSG implementations outperform propagation in
+some settings where our recipes do not, and the ingredients responsible for the difference
+have not been isolated. The tuned and official pipelines have not been evaluated on the same
+alternative splits as the shared grid. We isolate the preprocessing intervention that changes
+propagation accuracy, but do not establish the mechanism behind its sensitivity to
+training-node standardization.
+
+Pretraining uses no labels, but selecting a probe, recipe or objective uses validation labels.
+The seed intervals are conditional on the observed graph, split, implementation and selection
+protocol; they do not repeat the search, sample new datasets or correct for multiple comparisons.
+Three seeds on ogbn-arxiv and five in the joint search limit precision. Hardware differs across
+graphs, and thread count can change the penalty selected by a probe
+(Appendices~\ref{app:protocol} and~\ref{sec:seeds}). The one-point threshold is a prespecified
+reporting criterion, not an equivalence test. Single-objective selection, the wider fixed-feature
+family and the first global-scale control were specified retrospectively; E14 repeated the last
+under a rule fixed in advance.
 
 \paragraph{Conclusion.}
-What does graph self-supervised pretraining add? In this study: something over its own random
-start on every graph and, with one shared recipe, rarely something over averaging each node's
-features with its neighbors'. The strongest published recipes do better, by one to three points
-on two citation graphs, and scoring both sides with one probe nearly halves their margins.
-How much it appears to add depends less on the pretrained model than on how its baselines are
-measured, and which method adds the most depends on the architecture. A pretraining gain should
-name its baseline and say how both of its ends were measured.
+Graph self-supervised pretraining can improve a randomly initialized encoder without
+outperforming fixed feature propagation. This occurs for the mean pretrained GCN under our
+shared recipe on five of the six main graphs, while stronger selected and official recipes
+can outperform propagation. The apparent size of either improvement can change substantially
+with the evaluation protocol: in our controlled comparisons, feature preprocessing,
+normalization statistics and embedding scale often affect the reference score more than the
+mean pretrained score. Rankings are also more sensitive to encoder architecture than to the
+linear probes studied here. A reported pretraining gain should therefore identify its reference,
+the evaluation protocol for both representations, and the procedure used to select the model.

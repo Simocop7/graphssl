@@ -67,12 +67,13 @@ network is better than random and worse than averaging. The study asks three que
 | E11 | joint tuning | GCN, six datasets: 16 random configurations per objective (width, depth, normalization, dropout, learning rate, weight decay, steps, augmentations, the objective's own hyperparameters) plus the shared protocol, chosen on validation, 5 final seeds |
 | E12 | published results | 30 published results of eight papers against Â²X scored with each paper's own evaluation protocol, re-implemented from its code; the official code of DGI, CCA-SSG and GraphMAE retrained (10 seeds), both sides scored with the best-on-validation probe |
 | E13 | random splits | the GCN models of E1 and WikiCS and Â²X on ten random 10/10/80 splits, under the best-on-validation probe, on the six datasets and WikiCS |
+| E14 | probe preprocessing; embedding scale | a factorial of linear probes (feature map × multinomial or one-vs-rest, one solver) on X, Â²X and the GCNs of the citation graphs; the 100-step probe on embeddings rescaled to a common size, every dataset and backbone, 10 seeds |
 | M | — | label-free metrics of every saved model: CKA between models, effective rank, uniformity, smoothing |
 
-Twelve analyses had their decision rules committed before the results they apply to: the
+Thirteen analyses had their decision rules committed before the results they apply to: the
 label-free prediction test, the definitions summarizing the trajectories of E4, the rules of E3
 and E5 on the Amazon and Coauthor graphs, the test of E6 on WikiCS, the rules of E7 and E8, and
-those of E9 to E13. The rules are in `benchmarks/paper/PREREG.md`, verbatim.
+those of E9 to E14. The rules are in `benchmarks/paper/PREREG.md`, verbatim.
 
 Comparisons with Â²X score every representation with the **best-on-validation probe**: our
 standardized logistic regression and liblinear are both fitted, and the one with the higher
@@ -139,7 +140,7 @@ many graphs meet that criterion; they do not turn smaller or uncertain differenc
   By the rule, the comparison with Â²X describes the study's shared and tuned recipes, not every
   published recipe.
 
-The [retrospective controls](https://github.com/Simocop7/graphssl/tree/paper-release-2026-12-09/benchmarks/paper/attribution)
+The [retrospective controls](https://github.com/Simocop7/graphssl/tree/paper-release-2026-12-10/benchmarks/paper/attribution)
 select one tuned objective using search validation only, then evaluate five separate training
 seeds on the same labeled split. It exceeds Â²X on Cora (+1.72), PubMed (+1.68) and Coauthor
 CS (+0.46). Selecting a common fixed-feature family on validation removes the CS advantage
@@ -169,6 +170,12 @@ about 0.5 points ahead. These additions do not change the original decision rule
   46.8% on CiteSeer; with the best-on-validation probe, which picks liblinear for them, 82.0% and
   72.3%. The pretrained means move by 0.1 and 0.4 points. Scored with our probe alone, pretraining
   would look 8.5 and 19.5 points ahead; with the better probe it is 1.9 and 5.5 points behind.
+- **The cause is the feature map (E14a).** Refitting every representation with eight probes that
+  share one solver and one penalty search (four feature maps × multinomial or one-vs-rest):
+  standardizing each coordinate with the statistics of the 120 to 140 training nodes costs Â²X
+  11.2 points on Cora and 26.0 on CiteSeer against liblinear's choices; no rescaling, or unit-norm
+  rows, recovers nearly all of it, standardizing with every node's statistics half to two thirds,
+  one-vs-rest instead of multinomial at most 3%. The pretrained means move by 0.2 to 0.5 points.
 - **In published results too (E12).** The evaluations of the papers often score Â²X far below a
   regularized probe (up to 8.8 points). With the official code of DGI, GraphMAE and CCA-SSG,
   changing the probe moves Â²X by 2.2 points on average and the retrained models by 0.8, and
@@ -190,12 +197,17 @@ about 0.5 points ahead. These additions do not change the original decision rule
   over the graph, with no gradient and no label, sets those statistics
   (`extract_embeddings(..., norm_stats="graph")`): the short probe's average excess over the
   regularized one, over the nine cells with many labels, falls from 6.4 to 0.6 points (E7, rule
-  fixed in advance). The same statistics account for part of the gains of the GIN and the
+  fixed in advance). Multiplying each embedding by one positive number that gives it the pretrained
+  models' mean size, with the statistics untouched, brings it to 2.3: most of the effect, as the
+  rule of E14b required (on Coauthor CS with a GCN, 9.5 → 1.3; less than half for the GIN on the
+  Amazon graphs). The same statistics account for part of the gains of the GIN and the
   Transformer (Cora: 30.1 → 21.6 and 20.6 → 14.7 points) and for much of the kNN gains (Cora with a
   GIN: 39.5 → 19.0); with a GCN under the regularized probe nothing moves by more than 0.6.
 - **The fix is three settings**: standardize the embeddings with the statistics of the training
   rows, choose the L2 penalty on the validation split, and evaluate the untrained encoder with
-  normalization statistics from the graph. `LogRegEvaluator` does the first two.
+  normalization statistics from the graph. `LogRegEvaluator` does the first two. Fixed sparse
+  features such as Â²X are the exception to the first: score them without that standardization too
+  (liblinear, or the best of both on validation).
 
 ## Does the winner transfer? Across classifiers, not across architectures
 
@@ -341,7 +353,8 @@ datasets, ogbn-arxiv, E3, probes and metrics; see their headers) and `benchmarks
 (E6: the input-feature rows, and training and scoring on WikiCS), `benchmarks/paper_e9.sh` (E9),
 `benchmarks/paper_e10.sh` (E10), `benchmarks/e11_search.py` (E11), `benchmarks/e12_published.py`
 with the official runners in `benchmarks/e12_official/` (E12; see `benchmarks/paper/e12/README.md`)
-and `compare_probes.py --random-splits 10` (E13), and the analysis by:
+`compare_probes.py --random-splits 10` (E13) and `benchmarks/e14_measurement.py factorial`
+and `scale` (E14, saved models only), and the analysis by:
 
 ```bash
 P=benchmarks/paper
@@ -358,6 +371,8 @@ python benchmarks/analyze_c10_edges.py e11
 python benchmarks/analyze_e7_e8.py        # E7, E8 and the checks of the comparison with Â²X
 python benchmarks/e12_published.py analyze # E12: published results and the official code
 python benchmarks/analyze_e13.py          # E13: the random splits under the best-on-validation probe
+python benchmarks/e14_measurement.py analyze # E14: probe preprocessing and embedding scale
+python benchmarks/summarize_attribution.py   # the retrospective controls (selected method, replay, fixed family)
 python benchmarks/paper_figures_v2.py     # the figures on this page
 ```
 

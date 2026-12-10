@@ -10,7 +10,7 @@ tasks, an untrained GINE can be competitive with GraphCL at small sample sizes
 \citep{khanna2025untrained}. \citet{trivedi2022augmentations} examine the role of graph augmentations, and
 \citet{guo2023architecture} show how the architecture and normalization affect the behavior
 of contrastive objectives. On PPI, \citet{thakoor2022bgrl} also found that switching from
-mean pooling to graph attention helped BGRL and hurt GRACE. GraphMAE later reports different
+mean pooling to graph attention helped BGRL but not GRACE. GraphMAE later reports different
 PPI scores for BGRL and GRACE after fitting their classifiers to convergence rather than
 for a fixed number of epochs \citep[Appendix~A.1]{hou2022graphmae}.
 We examine the two reference comparisons together and perturb
@@ -25,6 +25,12 @@ Similar concerns apply to unsupervised embeddings on graphs without node feature
 encoder \citep{zhu2021pygcl}, and \citet{ma2024gcleval} show how hyperparameters and downstream
 tasks affect method rankings. GraphFM evaluates the same representations on node classification, link prediction and clustering
 \citep{xu2024graphfm}, and GSTBench studies transfer across graphs \citep{song2025gstbench}.
+Concurrently with this work, \citet{eremeev2026benchmarking} re-evaluate four graph SSL methods on
+twelve node-level tasks with stronger, tuned encoders, compare them with tuned supervised networks
+and propose a new method. Where their study emphasizes tuned SSL and supervised pipelines, ours asks two different
+questions using label-free encoder references: how much training improves an architecture, and
+whether the learned representation improves over fixed graph propagation. Our fixed-weight
+interventions further isolate the effects of evaluation on these comparisons.
 Molecular pretraining benchmarks also find that gains depend on the evaluation setup
 \citep{sun2022pretraining,wang2022molgrapheval}. Our design crosses objectives with backbones,
 then changes the probe on each saved model. This lets us compare changes due to retraining
@@ -39,7 +45,10 @@ regularization, feature scaling and the probe's generalization error
 scores across fitting hyperparameters. \citet{wu2021batchnorm} study inference statistics
 recomputed at fixed model weights and their differences from training-time moving averages.
 We do not introduce either mechanism. We use fixed-weight and global-rescaling controls to
-measure their unequal effects on pretrained and untrained graph encoders: a training gain
-requires two separate probe fits, and changing their difference can change its interpretation. We build on prior analyses of benchmark variance and reproducibility
+measure their unequal effects on pretrained and untrained graph encoders: a training gain is
+the difference between two probe fits, so anything that moves one fit more than the other moves
+the gain. Outside graphs, re-evaluations under one protocol and one tuning budget found that
+much of the reported progress in metric learning and in generative adversarial networks shrank
+\citep{musgrave2020reality,lucic2018gans}. We build on prior analyses of benchmark variance and reproducibility
 \citep{bouthillier2021variance,summers2021nondeterminism,pham2020variance} by estimating their
 effects on both the gain and the ordering of objectives.

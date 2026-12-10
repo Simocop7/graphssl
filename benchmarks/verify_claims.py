@@ -2071,6 +2071,18 @@ chk(
     2,
 )
 chk(
+    "arxiv",
+    "adjusted homophily year labels; heterophilous graphs min / max; Minesweeper raw",
+    (
+        ds_.loc["arxiv-year", "adjusted_homophily"],
+        ds_.loc[["RomanEmpire", "AmazonRatings", "Minesweeper"], "adjusted_homophily"].min(),
+        ds_.loc[["RomanEmpire", "AmazonRatings", "Minesweeper"], "adjusted_homophily"].max(),
+        ds_.loc["Minesweeper", "edge_homophily"],
+    ),
+    (0.005, -0.047, 0.140, 0.683),
+    3,
+)
+chk(
     "scale",
     "training labels: fifty times the largest of the six primary graphs",
     ds_.loc["ogbn-arxiv", "train"] / ds_.loc[SIX, "train"].max(),
@@ -3887,6 +3899,128 @@ for ds in ("AmazonComputers", "CoauthorCS"):
     e12_afgrl.append((pi - a["A"], vs - a["A_vs"]))
 chk("e12", "E12c: AFGRL released, lead over A2X under its probe then valsel (Computers, CS)",
     e12_afgrl, ((4.6, 0.5), (1.1, 0.5)))  # fmt: skip
+
+# E14a: probe factorial (feature map x formulation, one solver) on the citation graphs.
+E14_OURS, E14_LIB = "std_train|multinomial", "row_l2|ovr"
+e14 = {}
+for ds in ["Cora", "CiteSeer", "PubMed"]:
+    with open(f"benchmarks/paper/e14/factorial/{ds}.json") as source:
+        e14[ds] = {row["name"]: row for row in json.load(source)["rows"]}
+
+
+def e14_acc(rows, cell):
+    return float(np.mean([100 * r["cells"][cell]["test_acc"] for r in rows]))
+
+
+def e14_groups(rows):
+    unt_rows = [r for n, r in rows.items() if n.startswith("untrained_")]
+    pre_rows = [r for n, r in rows.items() if "_seed" in n and not n.startswith("untrained_")]
+    return [[rows["A^2X"]], [rows["raw X"]], unt_rows, pre_rows]
+
+
+e14_gap = {
+    ds: e14_acc([r["A^2X"]], E14_LIB) - e14_acc([r["A^2X"]], E14_OURS) for ds, r in e14.items()
+}
+chk("e14", "E14a: A2X, liblinear corner minus our corner (Cora, CiteSeer, PubMed)",
+    tuple(e14_gap.values()), (11.2, 26.0, 4.4))  # fmt: skip
+
+
+def e14_recovered(ds, cell):
+    p = [e14[ds]["A^2X"]]
+    return 100 * (e14_acc(p, cell) - e14_acc(p, E14_OURS)) / e14_gap[ds]
+
+
+chk("e14", "E14a: share of the gap recovered on Cora and CiteSeer (all-node std, unit rows, none)",
+    tuple(round(e14_recovered(ds, c)) for c in ["std_all|multinomial", "row_l2|multinomial",
+          "none|multinomial"] for ds in ["Cora", "CiteSeer"]), (54, 66, 91, 101, 99, 102), 0)  # fmt: skip
+chk("e14", "E14a: formulation alone recovers at most 3% (max over the three graphs)",
+    max(e14_recovered(ds, "std_train|ovr") for ds in e14) <= 3, 1, 0)  # fmt: skip
+corner_diff = max(
+    abs(float(np.mean([100 * r["anchors"][a]["test_acc"] for r in g])) - e14_acc(g, c))
+    for rows in e14.values() for g in e14_groups(rows)
+    for a, c in [("graphssl", E14_OURS), ("liblinear", E14_LIB)]
+)  # fmt: skip
+chk("e14", "E14a: corners reproduce our probe and liblinear within 0.7 (table means)",
+    round(corner_diff, 1), 0.7)  # fmt: skip
+chk("e14", "E14a: Cora raw X unscaled vs standardized (multinomial)",
+    (e14_acc([e14["Cora"]["raw X"]], "none|multinomial"), e14_acc([e14["Cora"]["raw X"]], E14_OURS)),
+    (58.6, 52.7))  # fmt: skip
+e14_spread = []
+for rows in e14.values():
+    pre = e14_groups(rows)[3]
+    means = [e14_acc(pre, c) for c in rows["A^2X"]["cells"]]
+    e14_spread.append(max(means) - min(means))
+chk("e14", "E14a: pretrained mean, range across the eight probes (Cora, CiteSeer, PubMed)",
+    tuple(e14_spread), (0.2, 0.5, 0.5))  # fmt: skip
+chk("e14", "E14a: standardized A2X on Cora and CiteSeer picks the strongest penalty; every fit converged",
+    (all(e14[ds]["A^2X"]["cells"][c]["C"] == 2.0**-10 for ds in ["Cora", "CiteSeer"]
+         for c in ["std_train|multinomial", "std_train|ovr"]),
+     all(c["converged"] for rows in e14.values() for r in rows.values() for c in r["cells"].values())),
+    (1, 1), 0)  # fmt: skip
+
+# E14b: the rescaling control on every dataset and backbone, ten seeds (rule fixed at bc9b24e).
+E14_CONDS = ("stored", "norm_matched", "graph")
+
+
+def e14_scale(ds, bb):
+    """{condition: (U, T)}: 100-step accuracy (%) of the untrained encoder and of the mean of the
+    eight objectives, ten seeds."""
+    runs = []
+    for s_ in range(10):
+        with open(P + f"e14/scale/{ds}/{bb}/seed{s_}.json") as source:
+            runs.append(json.load(source)["rows"])
+    return {
+        c: (
+            float(np.mean([100 * r["untrained"]["adam100"][c] for r in runs])),
+            float(np.mean([np.mean([100 * r[m]["adam100"][c] for r in runs]) for m in SSL])),
+        )
+        for c in E14_CONDS
+    }
+
+
+def e14_extra(ds, bb, sc):
+    return {
+        c: sc[c][1] - sc[c][0] - mean_gain7(G7 if c == "graph" else R7, ds, bb, "graphssl")
+        for c in E14_CONDS
+    }
+
+
+e14_sc = {(d, b): e14_scale(d, b) for d in SIX for b in BB}
+e14_ex = {k: e14_extra(*k, v) for k, v in e14_sc.items()}
+e14_E = {c: float(np.mean([e14_ex[(d, b)][c] for d in MANY for b in BB])) for c in E14_CONDS}
+e14_R = (e14_E["stored"] - e14_E["norm_matched"]) / (e14_E["stored"] - e14_E["graph"])
+chk("e14", "E14b: mean extra gain over the nine (stored, rescaled, graph); R",
+    (e14_E["stored"], e14_E["norm_matched"], e14_E["graph"], e14_R), (6.45, 2.29, 0.57, 0.71), 2)  # fmt: skip
+e14_below = sorted(
+    f"{d}/{b}" for d in MANY for b in BB
+    if e14_ex[(d, b)]["stored"] > e14_ex[(d, b)]["graph"]
+    and (e14_ex[(d, b)]["stored"] - e14_ex[(d, b)]["norm_matched"])
+    < 0.5 * (e14_ex[(d, b)]["stored"] - e14_ex[(d, b)]["graph"])
+)  # fmt: skip
+chk("e14", "E14b: Transformer on Computers / Photo, extra gain stored and graph (below one point, not lowered)",
+    tuple(e14_ex[(d, "transformer")][c] for d in ["AmazonComputers", "AmazonPhoto"]
+          for c in ("stored", "norm_matched", "graph")), (0.7, 1.0, 1.3, 0.5, 1.0, 1.0))  # fmt: skip
+chk("e14", "E14b: rescaling removes less than half only for GIN on Computers and Photo",
+    e14_below == ["AmazonComputers/gin", "AmazonPhoto/gin"], 1, 0)  # fmt: skip
+gc, gp = e14_sc[("AmazonComputers", "gin")], e14_sc[("AmazonPhoto", "gin")]
+chk("e14", "E14b: untrained GIN stored -> rescaled (Computers, Photo); rise with graph statistics",
+    (gc["stored"][0], gc["norm_matched"][0], gp["stored"][0], gp["norm_matched"][0],
+     gc["graph"][0] - gc["stored"][0], gp["graph"][0] - gp["stored"][0]),
+    (65.3, 66.5, 80.4, 80.7, 11.3, 3.4))  # fmt: skip
+cs = e14_sc[("CoauthorCS", "gcn")]
+chk("e14", "E14b: Coauthor CS GCN, 100-step gain stored / rescaled / graph (ten seeds)",
+    tuple(cs[c][1] - cs[c][0] for c in E14_CONDS), (9.5, 1.3, 1.8))  # fmt: skip
+chk("e14", "E14b: rescaling moves the pretrained means by at most 0.2 (nine settings)",
+    max(abs(e14_sc[(d, b)]["norm_matched"][1] - e14_sc[(d, b)]["stored"][1])
+        for d in MANY for b in BB), 0.2)  # fmt: skip
+chk("e14", "E14b: stored-statistics 100-step gains equal E7's (max abs difference)",
+    max(abs(e14_sc[(d, b)]["stored"][1] - e14_sc[(d, b)]["stored"][0]
+            - (objs7(R7, d, b, "adam100") - unt7(R7, d, b, "adam100"))) for d in MANY for b in BB),
+    0.0, 3)  # fmt: skip
+cit = [e14_ex[(d, b)]["stored"] for d in PLAN for b in BB]
+chk("e14", "E14b: citation graphs, settings with extra gain <= 0.7; PubMed GIN stored/rescaled/graph",
+    (sum(round(x, 1) <= 0.7 for x in cit), *e14_ex[("PubMed", "gin")].values()),
+    (8, 11.6, 3.2, -0.6))  # fmt: skip
 
 # ZINC scores are errors. Compare each trained encoder with its own pretraining baseline.
 zinc_expected = {

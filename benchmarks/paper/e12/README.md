@@ -1,7 +1,7 @@
 # E12: published results under their own evaluation protocols
 
-The rules were fixed in `benchmarks/paper/PLAN.md` ("E12") at commit `e6338f0`, before any run or
-score of this experiment; `benchmarks/paper/PREREG.md` quotes them as committed. This file lists
+The rules were fixed at commit `e6338f0`, before any run or score of this experiment;
+`benchmarks/paper/PREREG.md` ("E12") quotes them as committed. This file lists
 what was run, from which code, and every place where the implementation had to choose or differs
 from the official code.
 
@@ -116,7 +116,7 @@ momentum does not matter.
 
 ## Found before any score (deviations from the rule's text)
 
-- **AFGRL on WikiCS does not row-normalize.** The rule's text (PLAN.md, π_AFGRL) says "WikiCS
+- **AFGRL on WikiCS does not row-normalize.** The rule's text (PREREG.md, π_AFGRL) says "WikiCS
   row-normalized". AFGRL's `data.py` passes `NormalizeFeatures` to the dataset object but saves
   and later loads `dataset.data`, which a PyG transform never touches: its WikiCS features are
   the raw ones. The cell is scored as the code does (raw), and also as the rule's text reads

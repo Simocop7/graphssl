@@ -1,8 +1,10 @@
 """Statistics of the node-classification datasets of the factor study, for the paper's table.
 
 Loads every dataset the way the runners do (``node_datasets.load_node_dataset``) and writes one
-row per dataset: nodes, undirected edges, features, classes, edge homophily of the labels, and
-the sizes of the standard split. A dataset whose files are not under ``--data`` is skipped.
+row per dataset: nodes, undirected edges, features, classes, edge homophily of the labels, its
+adjusted version (Platonov et al., 2023: edge homophily corrected for the share expected from the
+degree-weighted class sizes; 0 = no more same-label edges than chance), and the sizes of the
+standard split. A dataset whose files are not under ``--data`` is skipped.
 
 Usage::
 
@@ -30,6 +32,17 @@ DATASETS = [
 ]
 
 
+def adjusted_homophily(edge_index: torch.Tensor, y: torch.Tensor) -> float:
+    """(h_edge - sum_k p_k^2) / (1 - sum_k p_k^2), p_k = degree share of class k (both directions
+    of every undirected edge are in edge_index)."""
+    src, dst = edge_index
+    h_edge = (y[src] == y[dst]).double().mean()
+    degree_by_class = torch.bincount(y[src], minlength=int(y.max()) + 1).double()
+    p = degree_by_class / degree_by_class.sum()
+    expected = (p**2).sum()
+    return float((h_edge - expected) / (1 - expected))
+
+
 def stats(name: str, data_dir: str) -> dict:
     data, num_classes, train_idx, val_idx, test_idx = load_node_dataset(name, data_dir)
     edge_index = to_undirected(data.edge_index, num_nodes=data.num_nodes)
@@ -43,6 +56,7 @@ def stats(name: str, data_dir: str) -> dict:
         "features": data.num_features,
         "classes": num_classes,
         "edge_homophily": round(float(homophily(no_loops[:, keep], data.y, method="edge")), 3),
+        "adjusted_homophily": round(adjusted_homophily(no_loops[:, keep], data.y), 3),
         "train": len(train_idx),
         "val": len(val_idx),
         "test": len(test_idx),

@@ -1,66 +1,113 @@
-\section{Measured how? The baselines move, the pretrained models do not}
+\section{Measured how? Evaluation sensitivity of pretraining gains}
 \label{sec:probe}
 
-Every cell of Figure~\ref{fig:scoreboard} subtracts two scores, each from a probe fitted on one
-representation. How much do these scores depend on the way they are measured?
-Figure~\ref{fig:measurement} changes one choice at a time, on the same frozen representations.
-Each time, the baseline moves by 7.8 to 25.5 points and the pretrained networks by less than half
-a point.
+Both $G$ and $D$ are differences between two evaluated representations. Changing the probe can
+change these differences without changing the embeddings; changing the encoder's normalization
+statistics can change them without updating trainable parameters. Figure~\ref{fig:measurement}
+highlights four such interventions. In these cases, the baseline changes by 7.8 to 25.5 points,
+whereas mean pretrained accuracy changes by less than half a point. We first isolate the relevant
+components of the evaluation protocol, then examine whether the effect extends to official
+implementations.
 
 \begin{figure}[htb]
   \centering
   \includegraphics[width=\linewidth]{fig_measurement}
-  \caption{How far each score moves when only its measurement changes, on the same frozen
-  representations. Gray: the baseline of the comparison (propagated features for $D$, the
-  untrained GCN for $G$); blue: the pretrained GCNs, mean of eight objectives. Right: the
-  comparison before and after the change. The 100-step probe is DGI's: logistic regression fitted
-  with 100 Adam steps and no penalty. Ten seeds, except the last group (three).}
+  \caption{Changes in test accuracy (percentage points) under four evaluation interventions,
+  with encoder weights fixed. Gray: the reference baseline ($P$ for $D$, $U$ for $G$); blue:
+  mean of eight pretrained GCN objectives. Right: the corresponding difference before and
+  after each intervention. The first two change the probe on fixed representations; the third
+  recalibrates BatchNorm and changes the representations; the fourth applies a positive global
+  rescaling to each representation matrix. The last two use the unregularized 100-step Adam
+  probe. Ten matched encoder seeds. Values are rounded independently.}
   \label{fig:measurement}
 \end{figure}
 
-\subsection{In this study}
+\subsection{Controlled evaluation interventions}
 \label{sec:probe-ours}
 
-\paragraph{The probe moves the propagated features.}
-With our probe alone, propagated features score 71.5\% on Cora and 46.8\% on CiteSeer. With the
-best-on-validation probe, which picks liblinear for them, they score 82.0\% and 72.3\%, while
-the pretrained means move by 0.1 and 0.4 points. The probe alone decides the sign: pretraining
-looks 8.5 and 19.5 points ahead with our probe, and is 1.9 and 5.5 points behind with the better
-one. Propagated word features are sparse, and our probe, which rescales every coordinate, does
-much worse on them than liblinear, which rescales every node's vector (the two probes also fit
-differently, so this does not isolate the cause). The same effect had put pretraining ahead on the
-random splits of Cora and CiteSeer (Section~\ref{sec:stress}). On the dense features of the
-Amazon, Coauthor and WikiCS graphs both probes give the same sign (Appendix~\ref{app:e6}). A weak
-probe on the baseline manufactures an advantage, which is why every comparison with propagated
-features uses the better of the two.
+\paragraph{Feature preprocessing changes the propagation baseline.}
+With the default training-standardized probe, propagated features score 71.5\% on Cora and
+46.8\% on CiteSeer. The validation-selected probe chooses liblinear for them and raises these
+scores to 82.0\% and 72.3\%, while the mean pretrained scores change by only 0.1 and 0.4 points.
+The resulting $D$ changes from $+8.5$ to $-1.9$ points on Cora and from $+19.5$ to $-5.5$ on
+CiteSeer.
 
-\paragraph{The normalization statistics move the untrained network.}
-Our encoders use batch normalization (BatchNorm; \citealp{ioffe2015bn}), which subtracts a mean
-and divides by a standard deviation, both measured on the data during training and stored for
-evaluation. An untrained network has never measured them and keeps the defaults, a mean of zero
-and a variance of one. On Coauthor CS its outputs are therefore much smaller than those of the
-pretrained networks, and the 100-step probe, which starts from random weights of a fixed size and
-stops after a fixed number of steps, does poorly on such small inputs: it reports a training gain
-of 9.5 points, against 1.5 with our probe. Recomputing the statistics in one pass over the graph,
-with no labels and every weight fixed, raises the untrained score from 82.3\% to 90.1\% while the
-pretrained mean stays at 91.9\%, and the gain falls to 1.8 points
-(Appendix~\ref{app:measurement}). A control we added after these results shows that size alone is
-enough: multiplying each untrained embedding by one positive number, which a linear classifier
-could undo exactly, cuts the gain from 9.6 to 1.2 points. Across the nine combinations of the three backbones with the Amazon and Coauthor graphs,
-recomputing the statistics shrinks the extra gain the 100-step probe reports from 6.4 to 0.6
-points on average, as our rule fixed in advance required (Appendix~\ref{app:e7}).
+The two probes differ in preprocessing, classifier formulation, solver and penalty grid. To
+isolate the relevant factor, we cross four feature maps with multinomial and one-vs-rest logistic
+regression, holding the solver and penalty search fixed (E14a; Appendix~\ref{app:e14}).
+Table~\ref{tab:preprocessing-main} summarizes the multinomial results. The two factorial settings
+that correspond to the original probes differ by 11.2 points on Cora and 26.0 on CiteSeer for
+$P$. Changing only the classifier formulation recovers at most 3\% of this gap. Removing
+coordinate standardization or using unit-norm rows recovers nearly all of it; using all-node
+statistics recovers 54\% on Cora and 66\% on CiteSeer. Across all eight factorial probes, the
+mean pretrained score varies by only 0.2 to 0.5 points on each citation graph.
 
-\paragraph{What this changes, and what it does not.}
-With few labels the 100-step probe fails differently. On CiteSeer it fits its 120 training labels
-almost perfectly and reports a gain of 1.5 points, against 8.6 with our probe; recomputing the
-statistics closes only part of that difference, so by our rule this failure too depends in part
-on the statistics (Appendix~\ref{app:e7}). None of this touches the comparisons of
-Section~\ref{sec:graph}: with a GCN and our probe, recomputing the statistics moves no gain by
-more than half a point and no difference from propagated features by more than 0.1. With other
-backbones it does matter: the GIN gain on Cora falls from 30.1 to 21.6 points, and on
-Roman-empire it changes sign (Appendix~\ref{app:e10}).
+\begin{table}[htb]
+  \centering\small
+  \caption{Effect of feature preprocessing on fixed propagation ($P$) and the mean pretrained
+  GCN ($T$), in test accuracy (\%). All rows use the same multinomial logistic regression,
+  L-BFGS solver and validation-based penalty search. Public splits; eight objectives and ten
+  seeds for $T$. The full factorial, including one-vs-rest probes and PubMed, is reported in
+  Table~\ref{tab:e14-factorial}.}
+  \label{tab:preprocessing-main}
+  \input{../benchmarks/paper/figures/tab_e14_main.tex}
+\end{table}
 
-\subsection{In published results}
+The intervention identifies feature standardization, but does not establish why it hurts these
+propagated features. One possible explanation is its interaction with regularization and the
+small sample used to estimate coordinate scales (140 training nodes on Cora and 120 on CiteSeer).
+For a nonconstant coordinate with scale $s_j>0$, writing $z_j=(x_j-\mu_j)/s_j$ transforms an
+L2 penalty on standardized-space coefficients $w_j$ into a coordinate-weighted penalty on the
+original-space coefficients $\beta_j=w_j/s_j$ (with the intercept adjusted accordingly):
+$\lambda\sum_j w_j^2=\lambda\sum_j s_j^2\beta_j^2$.
+Standardization can therefore change the effective regularization even when the family of
+attainable linear decision boundaries is unchanged. The validation-selected penalty is the
+strongest candidate for the training-standardized propagated features on Cora and CiteSeer,
+and all factorial fits converge. Further experiments would be needed to determine the role of
+scale estimation and regularization in the observed failure.
+
+The same preprocessing choice changes the sign of $D$ on random splits of Cora and CiteSeer
+(Section~\ref{sec:stress}). On the Amazon, Coauthor and WikiCS graphs, both probes give the same
+sign under the standard splits (Appendix~\ref{app:e6}). The effect is thus not uniform across
+datasets, which motivates allowing both representations access to the same validation-based
+probe selection rule.
+
+\paragraph{Normalization statistics and embedding scale affect the untrained encoder.}
+BatchNorm uses running means and variances estimated during training for evaluation
+\citep{ioffe2015bn}. At random initialization these are zero and one, respectively. On Coauthor
+CS the untrained GCN produces smaller embeddings than the pretrained GCNs, and the unregularized
+100-step probe reports a training gain of 9.5 points, compared with 1.5 under our default probe.
+
+We recompute the BatchNorm statistics of each encoder on a copy of the model, using one
+unlabeled full-graph pass with dropout disabled and all trainable parameters fixed. This
+recalibration changes the encoder function and its embeddings, despite leaving the weights
+unchanged (Appendices~\ref{app:measurement} and~\ref{app:attribution}). It raises the untrained
+GCN score from 82.3\% to 90.1\%, with the mean pretrained score at 91.9\%, reducing $G$ to
+1.8 points under the 100-step probe.
+
+To separate the effect of scale from other effects of recalibration, we multiply each
+representation matrix by a single positive scalar that matches its mean node norm to the
+mean norm of the eight pretrained representations for the same seed. This does not alter the
+family of affine linear decision boundaries, but a finite-budget optimizer need not be invariant
+to it. Under the 100-step probe the gain on Coauthor CS falls from 9.5 to 1.3 points, without
+changing the encoder or the directions of its embeddings. On the nine Amazon/Coauthor
+architecture--dataset combinations, the mean extra gain of the 100-step probe relative to the
+default probe falls from 6.4 to 2.3 points after norm matching and to 0.6 after recalibration.
+Global rescaling accounts for 71\% of the mean reduction due to recalibration, but less than
+half for the GIN on the Amazon graphs (Table~\ref{tab:e14-scale}). The result identifies scale
+as a major contributor in these settings, not as a complete explanation of BatchNorm's effect.
+
+\paragraph{Scope of the interventions.}
+The 100-step probe can also understate a gain. On CiteSeer it nearly fits the training labels
+perfectly and reports a gain of 1.5 points, compared with 8.6 under our regularized probe.
+Recalibration only partly closes this difference (Appendix~\ref{app:e7}). The main GCN comparisons
+are less sensitive to recalibration: under the default probe, no training gain changes by more
+than half a point and no difference from propagated features by more than 0.1. Other architectures
+can be more sensitive: the GIN gain on Cora falls from 30.1 to 21.6 points, and on Roman-empire
+it changes sign (Appendix~\ref{app:e10}). Reporting the normalization state is therefore important
+even when its effect is small for a particular architecture or probe.
+
+\subsection{Published results and official implementations}
 \label{sec:published}
 
 The papers behind these methods report higher numbers than our shared recipe gives: GraphMAE and
@@ -72,42 +119,49 @@ methods (DGI, MVGRL, GRACE, GCA, BGRL, CCA-SSG, GraphMAE and AFGRL;
 The re-implementations reproduce every baseline the papers computed themselves within 0.7 points
 (Appendix~\ref{app:e12}).
 
-\paragraph{Under their own evaluation, published results split.}
-Scored with each paper's evaluation, propagated features fall at least a point short of 18 of the
-30 results: all those of DGI, MVGRL and AFGRL, two each of GRACE, GCA, CCA-SSG and GraphMAE, and
-none of BGRL's. Here too the baseline decides the reading. These evaluations often score
-propagated features well below a regularized probe: our best-on-validation probe scores them
+\paragraph{Audit of published results.}
+This first comparison is an audit rather than a matched test: each published number comes from
+its paper's own runs, and we score the propagated features with that paper's evaluation. Scored
+this way, published results split: 18 of the 30 exceed propagated features by at least a point
+(all those of DGI, MVGRL and AFGRL, two each of GRACE, GCA, CCA-SSG and GraphMAE, and none of
+BGRL's), and 12 do not. The size of these differences depends on how the fixed reference is evaluated: the validation-selected probe scores them
 higher in 18 of the 23 cases with a validation set, by up to 8.8 points. On Amazon Computers, for
 example, GCA's evaluation gives them 80.5\%, below GCA's published 87.85\%; ours gives 89.3\%,
-above it.
+above it. Because the published model score is not reevaluated in this audit, the comparison
+with the alternative probe is diagnostic rather than a matched estimate of a pretraining advantage.
 
 \begin{figure}[htb]
   \centering
   \includegraphics[width=\linewidth]{fig_published}
-  \caption{Official code against propagated features of the same preprocessed inputs, in accuracy
-  points. Open circles: both sides scored with the paper's own probe. Filled: both scored with the
-  best-on-validation probe, mean of ten retrained seeds with its 95\% interval (AFGRL: its released
-  embeddings, no interval). Bold: ahead by at least one point with the interval above zero.}
+  \caption{Official implementations minus propagation of the same preprocessed inputs
+  (percentage points). Open circles: the original paper's probe on both representations.
+  Filled circles: the validation-selected probe on both, using ten retrained seeds with
+  pointwise 95\% intervals. AFGRL diamonds use released embeddings rather than retrained
+  seeds and have no interval. Bold labels satisfy the one-point criterion. The shaded region
+  marks differences of at least one point.}
   \label{fig:published}
 \end{figure}
 
-\paragraph{With one probe on both sides, some published recipes still win.}
-The fair test scores both sides the same way. We retrained the official code of DGI, GraphMAE and
-CCA-SSG on the three citation graphs, ten seeds each; the retrained models reproduce the published
-numbers within 0.7 points. We then scored their embeddings and the propagated features with the
-best-on-validation probe (Figure~\ref{fig:published}). The margins shrink, from 2.5 to 1.4
-points on average (AFGRL's released embeddings: from 4.6 and 1.1 to 0.5), but not all vanish.
+\paragraph{Matched evaluation of official implementations.}
+The matched test retrains the official code and scores both sides by the same rule. We retrained
+the official code of DGI, GraphMAE and CCA-SSG on the three citation graphs, ten seeds each; the
+retrained models reproduce the published numbers within 0.7 points. We then scored their
+embeddings and the propagated features with the validation-selected probe
+(Figure~\ref{fig:published}). Across the nine retrained settings, the mean difference from propagation falls from 2.5 to 1.4
+points. For AFGRL's released embeddings (Amazon Computers and Coauthor CS), the differences
+fall from 4.6 and 1.1 points to 0.5 points each.
 GraphMAE and CCA-SSG stay ahead by at least a point on Cora (by 3.1 and 2.7) and PubMed (1.1
 each), and DGI on Cora (2.3). Here the propagated features use the papers' row-normalized inputs,
-which score 80.4\% on Cora instead of 82.0\%. By our rule, Section~\ref{sec:graph} therefore
-describes this study's shared and tuned recipes, not every published recipe. A published recipe
-also wins on ogbn-arxiv: with BGRL's own recipe (a three-layer GCN with layer normalization,
+which score 80.4\% on Cora instead of 82.0\% in the main grid. These are matched comparisons
+within each official recipe, not a direct ablation of the shared recipe. Section~\ref{sec:graph} therefore
+describes our shared and tuned recipes rather than all published pretraining methods. A published recipe also yields a positive result on ogbn-arxiv: with BGRL's own recipe (a three-layer GCN with layer normalization,
 trained for 10{,}000 steps), our implementation reaches 71.3\% on the subject labels, above its
 untrained start (69.5\%) and propagated features (69.2\%), all scored with our probe
 (Appendix~\ref{app:arxiv}).
 
-Across this section the baseline is the fragile end. In our grid, changing the measurement moves
-it by 7.8 to 25.5 points and the pretrained models by less than half a point. With the official
-code, changing the probe moves propagated features by 2.2 points on average and the retrained
-models by 0.8. A score for a baseline is a measurement too, and a reported gain must say how both
-of its ends were measured.
+The official-code comparisons support the evaluation-sensitivity finding without implying that
+all improvements over fixed propagation disappear. Changing the probe changes the propagation
+score by 2.2 points on average and the pretrained score by 0.8, with the baseline changing more
+in eight of the nine retrained settings. At the same time, several official implementations
+retain a positive advantage. Both the training recipe and evaluation protocol matter; neither
+can be inferred from a single reported gain.

@@ -693,3 +693,84 @@ rule above is unchanged.
 > on CCA-SSG's, close to its standard-split scores (89.5 / 92.8 / 93.1). No E13 score had been
 > produced or read; the first E13 files (Cora, CiteSeer, written 08:14 and 08:24 UTC) were checked
 > for provenance only.
+
+## What moves the baselines (E14)
+
+Added to PLAN.md on 2026-12-10, committed before any E14 run.
+
+> ## E14: what moves the baselines (added 2026-12-10, fixed before its runs)
+>
+> *Why.* An internal review of the TMLR draft (10 Dec) asked for two things in the section on
+> measurement. (a) The probe moves the propagated features by 10.5 points on Cora and 25.5 on
+> CiteSeer, but our probe and liblinear differ in several choices at once (feature map, multinomial
+> vs one-vs-rest, solver, penalty grid), so the paper cannot say which choice does it; it now says
+> "this does not isolate the cause". (b) The positive-scaling control that supports "size alone is
+> enough" covers one setting (Coauthor CS, GCN) and three seeds, while the rule it illustrates (E7
+> R3) covers nine. Both use saved models only: no SSL training.
+>
+> | | Question | Test | Changes the paper if |
+> |---|---|---|---|
+> | E14a | which probe choice moves the propagated features? | a factorial of probes with one solver and one penalty grid, on X, Â²X, the untrained and the pretrained GCNs of Cora, CiteSeer, PubMed | the outcome names the choice(s) in Section 4 (rule below) |
+> | E14b | is the size of the untrained embeddings the reason across the nine many-label settings? | the norm-matching control of Appendix N.3 on every backbone × {Computers, Photo, Coauthor CS}, ten seeds | rule below |
+>
+> *E14a, what is scored.* Public splits of Cora, CiteSeer, PubMed. Rows: raw X, Â²X (K = 2, as
+> E6), the ten untrained GCNs and the eighty pretrained GCNs of E1 (stored BatchNorm statistics, as
+> every main table). Cells: feature map ∈ {none; coordinates standardized with the training nodes'
+> statistics (our probe's map; zero-variance coordinates centred only); coordinates standardized
+> with every node's statistics (no labels); each node's vector scaled to unit L2 norm (liblinear's
+> map)} × formulation ∈ {multinomial; one-vs-rest}. Every cell: scikit-learn `LogisticRegression`,
+> L-BFGS, tol 1e-6, max_iter 10,000, intercept unpenalized, float64; C ∈ 2^-10 … 2^10 chosen on
+> validation accuracy (strongest penalty on ties). Anchors refitted on the same embeddings: our
+> probe (`graphssl`) and `liblinear` (compare_probes.py). Script `benchmarks/e14_measurement.py
+> factorial`, committed with this rule; laptop CPU.
+>
+> *Rule E14a.* On Â²X of graph g, Δ_g = acc(row L2, one-vs-rest) − acc(training-node
+> standardization, multinomial): the two corners of the factorial that stand for liblinear and our
+> probe with the common solver. For each single change from the second corner — training-node →
+> all-node standardization; training-node standardization → unit-norm rows; → no map;
+> multinomial → one-vs-rest — r = (acc(changed) − acc(corner)) / Δ_g. On Cora and CiteSeer:
+> - every change with r ≥ 0.5 on both graphs is named in Section 4 as moving the propagated
+>   features, with its share; if none reaches 0.5 on both, Section 4 says that no single choice
+>   accounts for most of the gap and the choices act together;
+> - if either corner differs from its anchor by more than 2 points on either graph, Section 4 also
+>   says that solver and penalty details matter, and the attribution holds for the common solver.
+> PubMed (gap 2.2 under the anchors) is reported, not ruled.
+>
+> *E14a, reported, no rule.* Per cell and graph: X, Â²X, mean U, mean T (eight objectives × ten
+> seeds), D and G; the spread of Â²X and of mean T across the eight cells; selected C and training
+> accuracy for Â²X; convergence of every fit.
+>
+> *E14b, what is scored.* Every dataset × backbone (GCN, GIN, Transformer) of E1, ten seeds, the
+> eight objectives and their untrained encoder. Per seed: embeddings with stored statistics; the
+> same multiplied by one positive number per representation that matches its mean node norm to the
+> mean over that seed's eight pretrained representations (the rule of Appendix N.3); embeddings with
+> statistics recomputed in one unlabeled pass (E7's `norm_stats="graph"`). The 100-step probe (DGI's;
+> 20 initializations, as E7) on each. Our probe's gains are E7's (running statistics for the stored
+> and the norm-matched embeddings: a standardizing probe is unchanged by one positive factor; graph
+> statistics for the third). Script `benchmarks/e14_measurement.py scale`; laptop CPU.
+>
+> *Rule E14b.* E = G(100-step) − G(our probe), averaged over the nine many-label settings
+> (Computers, Photo, Coauthor CS × three backbones) for each condition; R = (E_stored − E_norm) /
+> (E_stored − E_graph).
+> - R ≥ 0.5: Section 4 says that, across the nine settings, multiplying each embedding by one
+>   positive number removes most of what recomputing the statistics removes;
+> - R < 0.5: Section 4 keeps the statement for Coauthor CS (GCN) only and says that across the nine
+>   settings rescaling removes less than half of it.
+>
+> *E14b, reported, no rule.* Per setting: U and T under the 100-step probe in the three conditions;
+> the settings where rescaling removes less than half; the ten-seed Coauthor CS GCN numbers (they
+> replace the three-seed group of Figure 3); the three citation graphs (few labels: a different
+> failure, E7); this run's stored-statistics 100-step gains against E7's (reproduction).
+>
+> *Seen before fixing these rules:* every number of the paper; E6's per-protocol scores (Â²X on
+> Cora: our probe 71.5, liblinear 82.0, 100-step 77.2, 5,000-step 78.5; CiteSeer 46.8 / 72.3);
+> E9's scores at 20 labels per class with all-node standardization (our probe's map with every
+> node's statistics, L-BFGS, our penalty grid): Â²X on Cora 77.1 (our probe 69.1, liblinear 80.9
+> in that run), CiteSeer 61.2 (45.0, 72.4), PubMed 75.1 (74.5, 76.7) — so all-node standardization
+> is expected to recover more than half of the gap; E7's per-setting gains under both statistics
+> (mean extra gain 6.4 → 0.6 over the nine); the three-seed scale control (9.60 → 1.24). Not seen:
+> any one-vs-rest fit without row normalization, any row-normalized multinomial fit, any fit with
+> the common solver, any norm-matched fit outside Coauthor CS GCN seeds 0–2.
+>
+> *Cost.* E14a about 15,000 small fits per graph; E14b 1,620 representations × (two extractions +
+> 60 short fits). A preflight after the commit (timing only; its scores are deleted unread).
