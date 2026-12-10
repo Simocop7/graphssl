@@ -1,146 +1,114 @@
-\section{Better than what? Comparing pretraining with two baselines}
+\section{Better than what? Better than its start, rarely better than averaging}
 \label{sec:graph}
 
-Figure~\ref{fig:scoreboard} summarizes the GCN comparisons. Each column represents a dataset;
-each row reports a pretrained score minus its reference baseline. The first row uses the
-untrained encoder ($G$); the remaining rows use fixed propagation ($D$).
-Table~\ref{tab:four-references} reports absolute accuracies and intervals for the first two rows.
+Figure~\ref{fig:scoreboard} is the scoreboard of this paper. Each column is a graph, and each
+row compares pretrained GCNs with a baseline. Each cell gives the difference in accuracy points;
+Table~\ref{tab:four-references} gives the absolute scores behind the first two rows. We read the
+scoreboard from the top.
 
 \begin{figure}[htb]
   \centering
   \includegraphics[width=\linewidth]{fig_scoreboard}
-  \caption{Pretrained GCN accuracy minus the indicated baseline (percentage points). Top:
-  shared-recipe mean of eight objectives over ten matched seeds, compared with $U$ and $P$.
-  Middle: mean of eight tuned objectives and one objective selected on search-stage validation
-  accuracy, evaluated on five new seeds (the latter analysis is retrospective). Bottom:
-  shared-recipe checkpoints rescored with one training label per class or ten random splits.
-  Blue denotes a positive difference; orange a negative difference; outlines indicate a
-  difference of at least one point with a 95\% interval above zero. All rows use the
-  validation-selected probe; the one-label setting also allows all-node standardization
-  (Appendix~\ref{app:e9}). WikiCS is an additional test graph and was not tuned. Intervals:
-  Table~\ref{tab:four-references} and Appendix~\ref{app:followups}.}
+  \caption{Pretrained GCNs against a baseline, one row per comparison and one column per graph.
+  Top: the shared recipe (mean of eight objectives and ten seeds) against each baseline. Middle:
+  tuned recipes, as the mean of the eight tuned objectives and as one objective chosen on
+  validation, a choice decided after the search (Section~\ref{sec:stress}). Bottom: the
+  shared-recipe models with one training label per class and on random splits. Every row uses the
+  best-on-validation probe; with one label per class it may also standardize with every node's
+  statistics (Appendix~\ref{app:e9}). WikiCS was added after the six graphs, as a test, and was not
+  tuned. Intervals: Table~\ref{tab:four-references} and Appendix~\ref{app:followups}.}
   \label{fig:scoreboard}
 \end{figure}
 
 \subsection{Under the shared recipe}
 
-On the six main graphs, the mean pretrained GCN improves over its untrained initialization
-by 0.3 (Amazon Photo) to 7.6 points (CiteSeer), with intervals above zero throughout. Against
-propagated features, it falls below the baseline on five graphs, with intervals below zero.
-On PubMed the difference is small and its interval includes zero ($-0.2$ points, interval
-$[-0.5,+0.2]$).
+The first row compares the average pretrained GCN with its untrained start. It is ahead on every
+graph, by 0.3 (Amazon Photo) to 7.6 points (CiteSeer), with intervals above zero everywhere. The
+second row compares the same models with propagated features. They are behind on five of the six
+graphs, with intervals below zero. On PubMed the difference is small and its interval includes
+zero ($-0.2$ points, interval $-0.5$ to $+0.2$).
 
 \begin{table}[htb]
   \centering\small
   \caption{Absolute scores behind the first two rows of Figure~\ref{fig:scoreboard}: test accuracy
   (\%) of the raw features $X$, the propagated features $P=\hat A^2X$, their first 256 principal
   components $P_{256}$ (as wide as the encoders), the untrained GCN $U$ and the pretrained GCN $T$
-  (mean of eight objectives), each scored with the validation-selected probe. $G$ and $D$ are
-  in percentage points, computed before rounding, with pointwise 95\% joint-seed bootstrap
-  intervals. The last column counts objective means strictly above $P$, before rounding;
-  it does not count statistically supported one-point leads. Standard splits; ten seeds.}
+  (mean of eight objectives), each scored with the best-on-validation probe. $G$ and $D$ in points,
+  computed before rounding, with 95\% intervals over the ten seeds. Above $P$: how many of the
+  eight objectives score above $P$ on average, by any margin. Standard splits.}
   \label{tab:four-references}
   \setlength{\tabcolsep}{3pt}
-    \input{../benchmarks/paper/figures/tab_four_references.tex}
-
+  \input{../benchmarks/paper/figures/tab_four_references.tex}
 \end{table}
 
-The gap between the reference baselines explains why the two comparisons disagree. On Cora,
-propagation exceeds the untrained GCN by 8.75 points, of which pretraining closes 6.85.
-On the Amazon and Coauthor graphs both reference accuracies already lie between 87\% and 93\%,
-and the mean training gain is at most 1.3 points.
+The two rows disagree because the two baselines are far apart. On Cora the propagated features
+start 8.75 points above the untrained GCN, and training closes 6.85 of them. On the Amazon and
+Coauthor graphs both baselines already score 87 to 93\%, and training adds at most 1.3 points.
 
-The objective mean describes the grid rather than a selected pipeline. Five of 48 GCN
-objective--dataset means exceed propagation (three on PubMed). Across all three backbones,
-16 of 144 means do so, by at most 2.05 points (Appendix~\ref{app:shared}). These counts refer to
-positive point estimates, not to the one-point criterion. The range across objectives is
-reported in Table~\ref{tab:absolute} and Figure~\ref{fig:individual-propagation}.
-
-The representations also differ in width: fixed propagation retains 300 to 6{,}805 input
-coordinates on these seven graphs, whereas the shared-grid encoders have width 256. Compressing
-$P$ to 256 principal components without labels leaves it above the GCN mean on five of the six
-main graphs, but only by 0.2 to 0.3 points on PubMed and Amazon Photo. The mean GCN outperforms
-$P_{256}$ on Amazon Computers and WikiCS. Thus the full-width comparison is a comparison of
-alternative pipelines, not a dimension-matched test.
+The average also hides single methods: 5 of the 48 GCN objective--graph means score above
+propagated features, three of them on PubMed. Across all three backbones, 16 of 144 means do, by
+at most 2.05 points (Appendix~\ref{app:shared}). The two sides also differ in width: the
+propagated features keep every input coordinate (300 to 6{,}805), the encoders have 256.
+Compressed to 256 principal components, without labels, they stay above the average pretrained GCN
+on five of the six graphs, though only by 0.2 to 0.3 points on PubMed and Amazon Photo, and fall
+below it on Amazon Computers and on WikiCS ($P_{256}$ in Table~\ref{tab:four-references}).
 
 \subsection{Other recipes, labels, graphs and splits}
 \label{sec:stress}
 
-We next test whether the shared recipe, the use of an objective mean, the number of labels or the
-choice of datasets and splits explains the comparison with propagation. These follow-ups retain
-the distinction between the controlled grid and pipelines selected for performance.
+The second row is the surprising one, so we tried to overturn it. The lower rows of
+Figure~\ref{fig:scoreboard} change, one at a time, what the comparison held fixed: the training
+recipe, the number of labels, the graph and the split. We fixed how to read each test before
+running it. None puts pretraining ahead on most graphs. Published methods, which report higher
+numbers, are the subject of Section~\ref{sec:published}, once we have seen how the baselines are
+measured.
 
-\paragraph{Method-specific tuning and selection.}
-For each of the eight GCN objectives on each main graph, we evaluate 16 random configurations
-plus the shared recipe. The search varies architecture width, depth, normalization, dropout,
-optimizer settings, training budget, augmentation strength and method-specific hyperparameters.
-Configurations are screened on one seed; the three best receive two additional seeds. The
-configuration with the highest mean validation accuracy is retrained with five seeds not used
-in selection (Appendix~\ref{app:e11}). This is a fixed search budget, not an exhaustive search.
+\paragraph{Better recipes.}
+We tuned every method on every graph, trying 16 random settings of its architecture, training
+and own hyperparameters besides the shared recipe, and retrained the best on validation with five
+new seeds (Appendix~\ref{app:e11}). Tuning lifts the average on every
+graph, the weakest methods most, but puts pretraining ahead of propagated features only on
+PubMed, by 1.35 points (interval 1.26 to 1.44), with seven of the eight methods above. A tuned
+model can gain far more over its own random start and still not catch up: the tuned CiteSeer
+model gains 21.5 points over its untrained version and ends 0.6 points below propagated
+features (Appendix~\ref{app:attribution}). Picking the single best tuned method per graph on
+validation, an analysis we decided after the search, also adds Cora: GraphCL is chosen there and
+on PubMed and leads by 1.7 points on both, while the chosen method is not ahead on the other four
+graphs. The highest test score among the tuned methods, which no rule could have selected, is 3.0
+points above propagated features on PubMed (Appendix~\ref{app:followups}).
 
-Tuning raises the mean accuracy on all six graphs, but the mean of the eight tuned objectives
-meets the one-point criterion against propagation only on PubMed ($+1.35$ points, interval
-$[1.26,1.44]$). Seven tuned objectives have positive differences there. To assess a more practical
-selection strategy, we retrospectively choose one tuned objective per dataset using only the
-search-stage validation scores. GraphCL is selected on Cora and PubMed, with leads of about 1.7
-points on both; none of the other four selected pipelines meets the one-point criterion.
-The largest observed test mean among the tuned objectives, an oracle rather than a selection
-rule, reaches a 3.0-point advantage on PubMed (Appendix~\ref{app:followups}). These three summaries
-answer different questions and should not be interchanged. All final seeds use the original
-labeled-node split, and the intervals do not repeat the search.
+\paragraph{Fewer labels, a new graph, other splits.}
+Scarce labels favor pretraining on particular graphs, not on most. With one training label per
+class, it is ahead on Cora (+8.7 points) and Coauthor CS (+2.0); our rule asked for four graphs at
+one budget, and no budget from 1 to 20 labels per class reaches more than two
+(Appendix~\ref{app:e9}). On WikiCS \citep{mernyei2020wikics}, a graph used nowhere else in the
+study, a lead of one point would have restricted our statement to the six graphs. Pretraining is
+instead 0.8 points behind, and none of the eight methods is above (Appendix~\ref{app:e6}). Finally,
+the public splits of the citation graphs are small and fixed, so we rescored every model and the
+propagated features on ten random splits of each graph, with 10\% of the nodes for training, 10\%
+for validation and 80\% for testing. Pretraining is behind on all seven graphs, by 0.5 to 4.4
+points, with every interval below zero (Appendix~\ref{app:e13}). Scored with our probe alone, the
+same splits had put it ahead on Cora and CiteSeer; Section~\ref{sec:probe} shows why.
 
-The tuned pipelines also require their own architecture-matched random baselines. For five
-selected configurations we reconstructed the initial states with a deterministic replay checked
-against archived shared-recipe initializations (Appendix~\ref{app:attribution}). The selected
-CiteSeer model improves from 50.14\% to 71.68\%, a gain of 21.54 points, but still falls 0.62
-points below propagation. The choice of initialization baseline therefore matters even after
-method-specific tuning.
-
-\paragraph{Label budgets and alternative graphs.}
-With one training label per class and the original validation set retained, the mean pretrained
-GCN meets the one-point criterion on Cora ($+8.7$ points) and Coauthor CS ($+2.0$), but on no other
-graph. No evaluated budget from 1 to 20 labels per class meets the criterion on more than two
-graphs, including when validation labels are reduced to the same budget (Appendix~\ref{app:e9}).
-On WikiCS \citep{mernyei2020wikics}, an additional graph selected for a prespecified follow-up,
-the shared-recipe mean is 0.8 points below propagation and no objective mean exceeds it
-(Appendix~\ref{app:e6}).
-
-\paragraph{Alternative splits.}
-We rescore the saved shared-recipe GCNs and propagated features on ten random 10/10/80 splits of
-each graph, which also increase the training label counts on the citation graphs relative to the
-public splits. With the validation-selected probe, the mean difference is negative on all seven
-graphs (0.5 to 4.4 points below propagation), with intervals below zero. It is negative on 69 of
-70 individual splits (Appendix~\ref{app:e13}). With the default probe alone, the same saved
-representations appear to favor pretraining on Cora and CiteSeer. Section~\ref{sec:probe} examines
-this reversal. These tests vary the labeled-node sets for probing, not the pretraining runs;
-they do not establish that the tuned or official pipelines transfer across splits.
-
-\subsection{When fixed propagation is not an appropriate reference}
+\subsection{Where averaging is the wrong baseline}
 \label{sec:boundary}
 
-The graphs considered so far have substantial label homophily. Fixed propagation can be
-less suitable on heterophilous graphs, where linked nodes tend to differ
-\citep{platonov2023heterophily}: propagation can suppress useful feature information. On Roman-empire, propagated features score 44.8\%, against
-64.5\% for the raw features. Concatenating $X$, $\hat AX$ and $\hat A^2X$ instead reaches 76.0\%. On Roman-empire, Amazon-ratings and
+On every graph so far, linked nodes tend to share a label, and that is what makes averaging
+work. On heterophilous graphs, where linked nodes tend to differ \citep{platonov2023heterophily},
+averaging can erase the signal. On Roman-empire, propagated features score 44.8\%, against
+64.5\% for the raw features. There the fixed baseline must keep the raw features: placing $X$,
+$\hat AX$ and $\hat A^2X$ side by side reaches 76.0\%. On Roman-empire, Amazon-ratings and
 Minesweeper, we compared each backbone with the best of these fixed representations, chosen on
 validation. No backbone's average is ahead by a point on any of the three graphs. The closest,
 the Transformer on Minesweeper, leads by 0.4 points of ROC-AUC (the score used for its two
 classes), and its untrained version scores higher still (Appendix~\ref{app:e10}).
 
-Changing the prediction task on the same graph can also change the comparison. The 169{,}343 papers of ogbn-arxiv have both
+Changing the labels on one graph has the same effect. The 169{,}343 papers of ogbn-arxiv have both
 a subject and a publication year \citep{hu2020ogb,lim2021linkx}; the two tasks share the graph,
-the features and the pretrained models, but not the classes or the split. 65\% of the citations join papers
-with the same subject, but only 22\% join papers from the same period, about what chance alone
-would give with five periods (Table~\ref{tab:datasets}). On subjects, the average
-pretrained GCN trails propagated features by 1.0 point. On years it leads by 3.1, but the untrained GCN is
-already above them too, and against the side-by-side features the lead shrinks to 0.5
-(Appendix~\ref{app:arxiv-tasks}). These results suggest that the fixed reference should preserve access to the original features
-when propagation alone is poorly suited to the task.
-
-As a retrospective sensitivity analysis, we also select from the common fixed-feature family
-$\{X,\hat AX,\hat A^2X,[X,\hat AX,\hat A^2X]\}$ on validation. The selected family retains
-$P$ on the citation graphs, Amazon Computers and WikiCS, but reaches 94.1\% on Amazon Photo and
-94.4\% on Coauthor CS through concatenation. The selected tuned methods retain their advantages
-on Cora and PubMed; on Coauthor CS the difference changes from $+0.46$ to $-0.89$ points
-(Table~\ref{tab:fixed-family}). This wider reference tests a practical alternative pipeline;
-it does not replace the two-step baseline in the original comparisons.
+the features and the pretrained models, but not the classes or the split. 65\% of the citations
+join papers with the same subject, but only 22\% join papers from the same period, about what
+chance alone would give with five periods (Table~\ref{tab:datasets}). On subjects, the average
+pretrained GCN trails propagated features by 1.0 point. On years it leads by 3.1, but the untrained
+GCN is already above them too, and against the side-by-side features the lead shrinks to 0.5
+(Appendix~\ref{app:arxiv-tasks}). The right fixed baseline depends on the graph and on the labels:
+keep the raw features beside the propagated ones.

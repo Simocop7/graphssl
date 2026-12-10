@@ -616,6 +616,10 @@ The same rescaling lowers the raw features (Cora: 58.6\% unscaled, 52.7\% standa
 pretrained mean moves by 0.2 to 0.5 points across the eight probes on each graph. For the
 standardized $\hat A^2X$ of Cora and CiteSeer, validation picks the strongest penalty of the grid.
 Every fit converged. Why standardizing with the training nodes' statistics hurts was not tested.
+One candidate: with coordinate scales $s_j$ estimated on the training nodes, a penalty
+$\lambda\sum_j w_j^2$ on the standardized coefficients is the penalty
+$\lambda\sum_j s_j^2\beta_j^2$ on the original ones ($\beta_j=w_j/s_j$), so standardizing changes
+how strongly each coordinate is penalized while leaving the set of linear classifiers unchanged.
 
 \begin{table}[!htbp]
   \centering

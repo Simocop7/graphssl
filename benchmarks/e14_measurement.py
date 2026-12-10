@@ -532,27 +532,6 @@ def tables() -> None:
     lines += [r"\bottomrule", r"\end{tabular}"]
     _write("tab_e14_factorial.tex", lines)
 
-    # Main-text excerpt: the four feature maps with the multinomial classifier, P and T only.
-    lines = [
-        r"\begin{tabular}{@{}lrrrr@{}}",
-        r"\toprule",
-        r" & \multicolumn{2}{c}{Cora} & \multicolumn{2}{c}{CiteSeer} \\",
-        r"\cmidrule(lr){2-3}\cmidrule(l){4-5}",
-        r"Feature map & $P$ & $T$ & $P$ & $T$ \\",
-        r"\midrule",
-    ]
-    for fm in FEATURE_MAPS:
-        rows = {
-            r["dataset"]: r
-            for r in f
-            if r["feature_map"] == fm and r["formulation"] == "multinomial"
-        }
-        vals = [f"{float(rows[d][c]):.1f}" for d in ["Cora", "CiteSeer"] for c in ["P", "T"]]
-        name = MAP_NAMES[fm][0].upper() + MAP_NAMES[fm][1:]
-        lines.append(" & ".join([name, *vals]) + r" \\")
-    lines += [r"\bottomrule", r"\end{tabular}"]
-    _write("tab_e14_main.tex", lines)
-
     sc = list(csv.DictReader(open(ANALYSIS / "scale.csv")))
     lines = [
         r"\begin{tabular}{@{}llrrrrrrr@{}}",
