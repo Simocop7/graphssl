@@ -1,16 +1,15 @@
 Self-supervised pretraining is meant to give graph neural networks better node representations.
-Better than what? We pretrain three network architectures with eight self-supervised methods on
-six node-classification graphs and score the frozen representations with linear classifiers.
-With one shared training recipe, the average pretrained graph convolutional network beats its own
-random-weight start on every graph, yet trails a representation with nothing to train, each
-node's features averaged with its neighbors' twice, on five graphs, and is not clearly different
-from it on the sixth. Tuning each method puts pretraining ahead only on PubMed, and on random
-splits it is ahead nowhere. Published recipes do better: scored by the same rule as the averaged
-features, the official code of GraphMAE and CCA-SSG beats them on Cora and PubMed, so our
-comparison describes this study's shared and tuned recipes. How large a gain looks depends far more
-on how the baselines are measured than on the pretrained networks: changing only the classifier,
-or the untrained network's normalization statistics, moves a baseline by up to 25.5 points and the
-pretrained networks by less than half a point. On Coauthor CS, most of the gain a common evaluation
-reports comes from the untrained network's initial statistics: recomputing them from the graph
-shrinks it from 9.5 to 1.8 points. Which method wins depends on the architecture more than on the classifier. A pretraining
-gain should name its baseline and say how both of its ends were measured.
+Better than what? We pretrain three architectures with eight methods on six node-classification
+graphs and test the frozen representations with a linear classifier. With one shared training
+recipe, the average pretrained graph convolutional network beats its own random-weight start on
+every graph. Yet on five of the six graphs it trails a baseline with nothing to train: each node's
+features averaged with its neighbors' twice. Tuning each method overturns this only on PubMed, and
+the result holds on random splits. Published recipes can do better: the official code of GraphMAE
+and CCA-SSG beats the averaged features on Cora and PubMed, so our result describes this study's
+shared and tuned recipes. Both comparisons depend on how the baselines are measured: changing only
+the classifier, or the networks' normalization statistics, moves a baseline by up to 25.5 points
+and the pretrained networks by less than half a point. On Coauthor CS, a common evaluation reports
+a 9.5-point gain, most of it due to the untrained network's initial statistics: recomputed from
+the graph, the gain is 1.8. Which method wins depends on the architecture more than on the
+classifier. A pretraining gain should name its baseline and say how both of its ends were
+measured.
