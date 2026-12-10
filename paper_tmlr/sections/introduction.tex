@@ -24,9 +24,10 @@ itself moves by 0.1 points (Section~\ref{sec:probe}).
   \includegraphics[width=\linewidth]{fig_cora_line}
   \caption{Four representations of the Cora nodes, each scored by a linear classifier (test
   accuracy). Squares involve no network; circles are the same GCN before and after
-  self-supervised pretraining, averaged over eight methods and ten seeds. Pretraining gains
-  6.85 points over the random start and still ends 1.90 points below the propagated features
-  (differences computed before rounding).}
+  self-supervised pretraining, averaged over eight methods and ten seeds. Pretraining gains 6.85
+  points over the random initialization and still ends 1.90 points below the propagated features:
+  the training gain $G$ and the difference $D$ that Section~\ref{sec:setup} defines (computed
+  before rounding).}
   \label{fig:cora}
 \end{figure}
 
@@ -37,19 +38,24 @@ the second comparison. Neither baseline is new: averaging with neighbors is simp
 convolution \citep{wu2019sgc}, and DGI and BGRL report untrained networks
 \citep{velickovic2019dgi,thakoor2022bgrl}. Recent benchmarks compare graph self-supervised methods
 with each other \citep{ma2024gcleval} or with tuned supervised networks
-\citep{eremeev2026benchmarking}. We measure both label-free baselines on the same models: first on
-a controlled grid with one shared training recipe (eight methods, three network architectures,
-six standard node-classification graphs), then with each method tuned, and finally against the
-official code of published methods. We make three findings:
+\citep{eremeev2026benchmarking}. What is new here is measuring both baselines on the same models,
+and showing, with every network weight fixed, that the evaluation moves the baselines far more than
+the pretrained models. A measured gain mixes what pretraining learned with what the architecture,
+the graph and the evaluation already provide; the untrained network, the propagated features and
+these fixed-weight changes separate the three. We study eight methods, three network
+architectures and six standard node-classification graphs, first with one shared training recipe,
+then with each method tuned, and finally against the official code of published methods. We make
+three findings:
 \begin{itemize}
-  \item \textbf{Better than its start, rarely better than averaging} (Section~\ref{sec:graph}).
-  With the shared recipe, the average pretrained GCN beats its untrained start on all six graphs,
+  \item \textbf{Better than random, rarely better than averaging} (Section~\ref{sec:graph}).
+  With the shared recipe, the average pretrained GCN beats its random initialization on all six
+  graphs,
   but scores below the propagated features on five and is not clearly different from them on the
   sixth. Tuning each method puts pretraining ahead only on PubMed, and on ten random splits of each
   graph it is ahead nowhere. The official code of GraphMAE and CCA-SSG does beat the propagated
   features, by at least a point on Cora and PubMed, so this finding describes our shared and tuned
   recipes.
-  \item \textbf{The baselines move with the measurement, the pretrained models do not}
+  \item \textbf{The evaluation moves the baselines far more than the pretrained models}
   (Section~\ref{sec:probe}). Changing only how a representation is scored moves the propagated
   features and the untrained network by 7.8 to 25.5 points, and the pretrained networks by less
   than half a point. The propagated features suffer from a classifier that standardizes each
