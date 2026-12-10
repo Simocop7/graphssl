@@ -1,10 +1,10 @@
-\section{Better than what? Better than its start, rarely better than averaging}
+\section{Better than what? Better than random, rarely better than averaging}
 \label{sec:graph}
 
-Figure~\ref{fig:scoreboard} is the scoreboard of this paper. Each column is a graph, and each
-row compares pretrained GCNs with a baseline. Each cell gives the difference in accuracy points;
-Table~\ref{tab:four-references} gives the absolute scores behind the first two rows. We read the
-scoreboard from the top.
+Figure~\ref{fig:scoreboard} summarizes the comparisons of this paper. Each column is a graph, and
+each row compares pretrained GCNs with a baseline. Each cell gives the difference in accuracy
+points; Table~\ref{tab:four-references} gives the absolute scores behind the first two rows. We
+read the figure from the top.
 
 \begin{figure}[htb]
   \centering
@@ -16,14 +16,16 @@ scoreboard from the top.
   shared-recipe models with one training label per class and on random splits. Every row uses the
   best-on-validation probe; with one label per class it may also standardize with every node's
   statistics (Appendix~\ref{app:e9}). WikiCS was added after the six graphs, as a test, and was not
-  tuned. Intervals: Table~\ref{tab:four-references} and Appendix~\ref{app:followups}.}
+  tuned. Intervals: Table~\ref{tab:four-references} and Appendix~\ref{app:followups}. The official
+  code of published methods, run with its own inputs: Figure~\ref{fig:published}.}
   \label{fig:scoreboard}
 \end{figure}
 
 \subsection{Under the shared recipe}
 
-The first row compares the average pretrained GCN with its untrained start. It is ahead on every
-graph, by 0.3 (Amazon Photo) to 7.6 points (CiteSeer), with intervals above zero everywhere. The
+The first row compares the average pretrained GCN with the same encoder untrained. It scores
+higher on every graph, by 0.3 (Amazon Photo) to 7.6 points (CiteSeer), with intervals above zero
+everywhere, and is ahead on all but Amazon Photo. The
 second row compares the same models with propagated features. They are behind on five of the six
 graphs, with intervals below zero. On PubMed the difference is small and its interval includes
 zero ($-0.2$ points, interval $-0.5$ to $+0.2$).
@@ -53,23 +55,22 @@ Compressed to 256 principal components, without labels, they stay above the aver
 on five of the six graphs, though only by 0.2 to 0.3 points on PubMed and Amazon Photo, and fall
 below it on Amazon Computers and on WikiCS ($P_{256}$ in Table~\ref{tab:four-references}).
 
-\subsection{Other recipes, labels, graphs and splits}
+\subsection{When does pretraining beat averaging?}
 \label{sec:stress}
 
-The second row is the surprising one, so we tried to overturn it. The lower rows of
+The second row raises a natural question: when does pretraining beat averaging? The lower rows of
 Figure~\ref{fig:scoreboard} change, one at a time, what the comparison held fixed: the training
-recipe, the number of labels, the graph and the split. We fixed how to read each test before
-running it. None puts pretraining ahead on most graphs. Published methods, which report higher
-numbers, are the subject of Section~\ref{sec:published}, once we have seen how the baselines are
-measured.
+recipe, the number of labels, the graph and the split. Pretraining overtakes averaging in a few
+identifiable cases, not on most graphs. Published methods, which report higher numbers, come in
+Section~\ref{sec:published}, once we have seen how the baselines are measured.
 
 \paragraph{Better recipes.}
-We tuned every method on every graph, trying 16 random settings of its architecture, training
-and own hyperparameters besides the shared recipe, and retrained the best on validation with five
-new seeds (Appendix~\ref{app:e11}). Tuning lifts the average on every
+We tuned every method on every graph with a limited search, 16 random settings of its
+architecture, training and own hyperparameters besides the shared recipe, and retrained the best
+on validation with five new seeds (Appendix~\ref{app:e11}). Tuning lifts the average on every
 graph, the weakest methods most, but puts pretraining ahead of propagated features only on
 PubMed, by 1.35 points (interval 1.26 to 1.44), with seven of the eight methods above. A tuned
-model can gain far more over its own random start and still not catch up: the tuned CiteSeer
+model can gain far more over its own random initialization and still not catch up: the tuned CiteSeer
 model gains 21.5 points over its untrained version and ends 0.6 points below propagated
 features (Appendix~\ref{app:attribution}). Picking the single best tuned method per graph on
 validation, an analysis we decided after the search, also adds Cora: GraphCL is chosen there and
@@ -79,11 +80,10 @@ points above propagated features on PubMed (Appendix~\ref{app:followups}).
 
 \paragraph{Fewer labels, a new graph, other splits.}
 Scarce labels favor pretraining on particular graphs, not on most. With one training label per
-class, it is ahead on Cora (+8.7 points) and Coauthor CS (+2.0); our rule asked for four graphs at
-one budget, and no budget from 1 to 20 labels per class reaches more than two
-(Appendix~\ref{app:e9}). On WikiCS \citep{mernyei2020wikics}, a graph used nowhere else in the
-study, a lead of one point would have restricted our statement to the six graphs. Pretraining is
-instead 0.8 points behind, and none of the eight methods is above (Appendix~\ref{app:e6}). Finally,
+class, it is ahead on Cora (+8.7 points) and Coauthor CS (+2.0), and at no budget from 1 to 20
+labels per class is it ahead on more than two graphs (Appendix~\ref{app:e9}). On WikiCS
+\citep{mernyei2020wikics}, a graph we added only after the six, as a test, pretraining is 0.8
+points behind, and none of the eight methods is above (Appendix~\ref{app:e6}). Finally,
 the public splits of the citation graphs are small and fixed, so we rescored every model and the
 propagated features on ten random splits of each graph, with 10\% of the nodes for training, 10\%
 for validation and 80\% for testing. Pretraining is behind on all seven graphs, by 0.5 to 4.4

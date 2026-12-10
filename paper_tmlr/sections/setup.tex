@@ -7,10 +7,12 @@ on one of four representations of the nodes. The classifier never changes the re
 learns only its own weights, from the labeled training nodes.
 \begin{itemize}
   \item \emph{Raw features} $X$: each node's input features, such as the words a paper contains.
-  \item \emph{Propagated features} $P=\hat A^2X$: each node's features averaged with its
+  \item \emph{Propagated features} $P=\hat A^2X$: each node's features combined with its
   neighbors', twice, so that each node also sees its neighbors' neighbors. Here
   $\hat A=\tilde D^{-1/2}(A+I)\tilde D^{-1/2}$ is the adjacency matrix $A$ with self-loops,
-  normalized by node degree ($\tilde D$ holds the row sums of $A+I$). These are the features of
+  normalized by node degree ($\tilde D$ holds the row sums of $A+I$): each multiplication by
+  $\hat A$ replaces a node's features with a degree-weighted sum of its own and its neighbors'. We
+  call this averaging for short, although the weights need not sum to one. These are the features of
   simplified graph convolution \citep{wu2019sgc}, and two steps match the two layers of our
   networks. There is no network to train.
   \item \emph{Untrained encoder} $U$: the output of a graph network with random weights. We call

@@ -145,9 +145,11 @@ def reference_cells(analysis: Path) -> pd.DataFrame:
     return cells[cells.probe == REFERENCE]
 
 
-def legend_below(fig: plt.Figure, handles: list, labels: list, ncol: int, y: float = 0.0) -> None:
+def legend_below(
+    fig: plt.Figure, handles: list, labels: list, ncol: int, y: float = 0.0, fontsize: float = 7
+) -> None:
     fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, y), ncol=ncol,
-               frameon=False, fontsize=7, handletextpad=0.4, columnspacing=1.2)  # fmt: skip
+               frameon=False, fontsize=fontsize, handletextpad=0.4, columnspacing=1.2)  # fmt: skip
 
 
 def dot(color: str, shape: str = "o", scale: float = 1.0) -> plt.Line2D:
@@ -659,10 +661,10 @@ def fig_cora_line(analysis: Path, out: Path) -> None:
         ax.text(v + dx, -0.76, sub, ha=ha, va="center", fontsize=8, color=INK_2)
     arrow = {"arrowstyle": "-|>", "lw": 1.4, "mutation_scale": 9, "shrinkA": 4, "shrinkB": 4}
     ax.annotate("", xy=(t, -1.12), xytext=(u, -1.12), arrowprops={**arrow, "color": blue})
-    ax.text((u + t) / 2, -1.4, f"training gain {_minus(float(cora.gain), 2)}", ha="center",
+    ax.text((u + t) / 2, -1.4, f"training gain $G$ = {_minus(float(cora.gain), 2)}", ha="center",
             fontsize=9, color=INK)  # fmt: skip
     ax.annotate("", xy=(t, -1.12), xytext=(p, -1.12), arrowprops={**arrow, "color": orange})
-    ax.text(p + 0.4, -1.12, f"{_minus(float(cora.D), 2)} against propagated features",
+    ax.text(p + 0.4, -1.12, f"$D$ = {_minus(float(cora.D), 2)} against propagated features",
             ha="left", va="center", fontsize=9, color=INK)  # fmt: skip
     ax.axis("off")
     fig.tight_layout(pad=0.2)
@@ -697,7 +699,7 @@ def scoreboard_rows(analysis: Path) -> list[tuple[str, list[tuple[str, dict]]]]:
         data.append(("ten random 10/10/80 splits", row(splits, "D", "lo")))
     return [
         ("Shared recipe: mean of 8 objectives, 10 seeds", [
-            ("vs its untrained start", row(e6, "gain", "gain_lo")),
+            ("vs the untrained encoder", row(e6, "gain", "gain_lo")),
             ("vs propagated features", row(e6, "D", "D_block_lo")),
         ]),
         ("Tuned recipes vs propagated features: 5 new seeds", [
@@ -1077,19 +1079,21 @@ def fig_rank_transfer(analysis: Path, out: Path) -> None:
         xticks=[60, 65, 70, 75, 80, 85],
     )
     example.grid(axis="y", visible=False)
-    example.set_title("Change the encoder", fontsize=10, fontweight="bold", loc="left", pad=20)
+    example.set_title(
+        "Change the backbone (Cora)", fontsize=10, fontweight="bold", loc="left", pad=20
+    )
     example.legend(loc="lower left", bbox_to_anchor=(0, 1), ncol=2, frameon=False, borderaxespad=0)
     rankings = pd.read_csv(analysis / "kendall_tau.csv")
     rankings = rankings[rankings.dataset.isin(DATASETS)]
     groups = [
         (
-            "Linear probe",
+            "Change the linear probe",
             rankings.comparison.isin(
                 [f"{p} vs {REFERENCE}" for p in ("adam100", "adam5000", "liblinear")]
             ),
         ),
-        ("Cosine kNN", rankings.comparison == f"knn vs {REFERENCE}"),
-        ("Backbone", rankings.within == REFERENCE),
+        ("Use kNN instead", rankings.comparison == f"knn vs {REFERENCE}"),
+        ("Change the backbone", rankings.within == REFERENCE),
     ]
     for y_pos, (_, mask) in enumerate(groups):
         values = rankings.loc[mask, "tau"].to_numpy()
@@ -1114,7 +1118,7 @@ def fig_rank_transfer(analysis: Path, out: Path) -> None:
         ylim=(2.55, -0.55),
     )
     overview.set_title(
-        "Agreement across six graphs", fontsize=10, fontweight="bold", loc="left", pad=20
+        "Ranking agreement, six graphs", fontsize=10, fontweight="bold", loc="left", pad=20
     )
     overview.set_xlabel("Rank agreement (1 = identical)")
     counts = [1, 5, 10]
@@ -1297,9 +1301,10 @@ def fig_published(analysis: Path, out: Path) -> None:
     y = np.arange(len(rows))
     hi_x = max(max(r[1], r[2]) for r in rows) + 0.4
     ax.axvspan(1.0, hi_x, color=SERIES[0], alpha=0.07, lw=0, zorder=0)
-    ax.axvline(0, color=INK_2, lw=0.8, zorder=1)
+    ax.axvline(0, color=INK, lw=1.1, zorder=1)
     for yi, (_, own, fair, ci, _) in zip(y, rows, strict=True):
-        ax.plot([own, fair], [yi, yi], color=SERIES[0], lw=0.8, alpha=0.45, zorder=2)
+        # Dotted: the same model under the two probes (not an interval).
+        ax.plot([own, fair], [yi, yi], color=SERIES[0], lw=0.9, alpha=0.6, ls=":", zorder=2)
         if ci is not None:
             ax.hlines(yi, ci[0], ci[1], color=SERIES[0], lw=2.2, zorder=3)
         shape = "o" if ci is not None else "D"  # diamonds: AFGRL's released embeddings
@@ -1311,7 +1316,7 @@ def fig_published(analysis: Path, out: Path) -> None:
     ax.set_ylim(len(rows) - 0.4, -0.6)
     ax.set_xlim(min(min(r[1], r[2]) for r in rows) - 0.4, hi_x)
     ax.set_xlabel("Pretrained minus propagated features $\\hat A{}^2X$ (points)", fontsize=8.5)
-    ax.text(1.05, -0.95, "ahead by one point or more", fontsize=7.5, color=INK_2, va="center")
+    ax.text(1.05, -0.95, "ahead by one point or more", fontsize=8.5, color=INK, va="center")
     ax.tick_params(axis="y", length=0)
     ax.tick_params(axis="x", labelsize=8)
     ax.grid(axis="y", visible=False)
@@ -1323,7 +1328,7 @@ def fig_published(analysis: Path, out: Path) -> None:
     legend_below(fig, handles, ["Each paper's own probe on both sides",
                                 "Best-on-validation rule on both sides, 95% interval",
                                 "Released embeddings (AFGRL), no interval"],
-                 ncol=3)  # fmt: skip
+                 ncol=3, fontsize=8)  # fmt: skip
     fig.tight_layout(rect=(0, 0.07, 1, 1))
     save(fig, out / "fig_published")
 

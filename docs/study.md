@@ -15,9 +15,9 @@ on average over the eight objectives, a gain of 6.85 points. Averaging each pape
 with those of its citation neighbors, twice, scores 82.0% and trains nothing. The pretrained
 network is better than random and worse than averaging. The study asks three questions:
 
-- **Better than what?** The average pretrained GCN beats its untrained start on all six graphs,
-  by 0.3 to 7.6 points, but stays below the averaged features on five of them and level on
-  PubMed. Tuning each objective puts pretraining ahead only on PubMed; the official code of
+- **Better than what?** The average pretrained GCN beats its random initialization on all six
+  graphs, by 0.3 to 7.6 points, but stays below the averaged features on five of them and is not
+  clearly different from them on PubMed. Tuning each objective puts pretraining ahead only on PubMed; the official code of
   GraphMAE and CCA-SSG, stronger recipes than the study's, is ahead on Cora and PubMed. Ten
   random splits of each graph put the study's pretraining ahead nowhere.
 - **Measured how?** The baselines are the fragile end of each comparison: changing how a
@@ -80,7 +80,7 @@ standardized logistic regression and liblinear are both fitted, and the one with
 validation accuracy is kept. Our probe standardizes each coordinate, which understates sparse
 bag-of-words features (raw CiteSeer 47.5% against 62.4% with liblinear).
 
-## Better than its start, rarely better than averaging
+## Better than random, rarely better than averaging
 
 ![Pretrained GCNs minus each baseline, per graph: the shared recipe against both baselines, then against Â²X under each challenge](https://raw.githubusercontent.com/Simocop7/graphssl/main/benchmarks/paper/figures/fig_scoreboard.png)
 
@@ -162,7 +162,7 @@ about 0.5 points ahead. These additions do not change the original decision rule
 - **Not on labels that neighbors share less often.** On the publication years of ogbn-arxiv the
   untrained GCN is 0.7 points above Â²X and every GCN objective 2.8 to 3.4 points above it.
 
-## Measured how? The baselines move, the pretrained models do not
+## Measured how? The evaluation moves the baselines far more than the pretrained models
 
 ![How far each score moves when only its measurement changes: the baseline of each comparison against the pretrained GCNs](https://raw.githubusercontent.com/Simocop7/graphssl/main/benchmarks/paper/figures/fig_measurement.png)
 

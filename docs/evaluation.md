@@ -92,7 +92,7 @@ labeled nodes, an unregularised classifier overfits the embeddings of a trained 
 while the raw embeddings of an untrained one are small enough that a short optimization
 barely fits them. The bias falls on one side, and the gain of pretraining shrinks or even
 changes sign. Standardizing the embeddings and choosing the L2 strength on validation, as
-`LogRegEvaluator` does, removes it ([Evaluation Study](study.md#measured-how-the-baselines-move-the-pretrained-models-do-not);
+`LogRegEvaluator` does, removes it ([Evaluation Study](study.md#measured-how-the-evaluation-moves-the-baselines-far-more-than-the-pretrained-models);
 on ogbn-arxiv the same probes go the other way:
 [Linear evaluation is not one protocol](benchmarks.md#linear-evaluation-is-not-one-protocol)).
 When you compare with a number from a paper, check how its probe was fitted.

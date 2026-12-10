@@ -32,7 +32,7 @@ def reference_tables():
 
     def interval(ds, value, lo, hi):
         r = shared.loc[ds]
-        return f"${r[value]:+.1f}$ [${r[lo]:+.1f}, {r[hi]:+.1f}$]"
+        return f"${r[value]:+.2f}$ [${r[lo]:+.2f}, {r[hi]:+.2f}$]"
 
     def four(ds):
         values = [
@@ -51,7 +51,10 @@ def reference_tables():
     table(
         "tab_four_references.tex",
         "lrrrrrrrr",
-        r"Dataset & $X$ & $P$ & $P_{256}$ & $U$ & $T$ & $G$ & $D$ & Above $P$",
+        r" & \multicolumn{5}{c}{Test accuracy (\%)}"
+        r" & \multicolumn{2}{c}{Pretrained minus baseline (points)} & Objectives \\"
+        r" \cmidrule(lr){2-6}\cmidrule(lr){7-8}"
+        r" Dataset & $X$ & $P$ & $P_{256}$ & $U$ & $T$ & $G=T-U$ & $D=T-P$ & above $P$",
         rows,
     )
     selected = pd.read_csv(OUT / "selected_pipeline.csv")
